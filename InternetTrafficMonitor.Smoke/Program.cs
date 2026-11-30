@@ -29,6 +29,7 @@ internal static class Program
         CheckEndpoints(IPAddress.IPv6Loopback);
         CheckTrafficCounters();
         CheckUsageHistory();
+        CheckApplicationUsage();
         CheckWebsiteFilter();
         CheckWebsiteActivity();
         CheckCapturePipeAsync().GetAwaiter().GetResult();
@@ -75,6 +76,10 @@ internal static class Program
             && onColor == Color.FromRgb(8, 116, 67), "Adult Filter ON should be green");
         Require(window.FindName("WebsiteActivityGrid") is DataGrid { Columns.Count: 4 }
             && window.FindName("WebsiteBlockedOnly") is CheckBox, "The website activity view is incomplete");
+        Require(window.FindName("AppUsageGrid") is DataGrid { Columns.Count: 7 }
+            && window.FindName("AppAlertsGrid") is DataGrid { Columns.Count: 3 }
+            && window.FindName("ReportExportButton") is Button && window.FindName("WebsiteScheduleDays") is WrapPanel,
+            "The new application usage, alerts, CSV, or schedule controls did not load.");
         var filterButton = (Button)window.FindName("AdultFilterButton");
         var blockListButton = (Button)window.FindName("AdultFilterBlocksButton");
         Require(filterButton.Parent is StackPanel { Parent: Grid toolbar } && toolbar.Name == "DashboardToolbar",
@@ -344,6 +349,49 @@ internal static class Program
             File.Delete(migratedPath);
             temp.Delete();
         }
+    }
+
+    private static void CheckApplicationUsage()
+    {
+        const string firstApp = @"C:\Apps\Browser.exe";
+        const string secondApp = @"C:\Apps\Downloader.exe";
+        var counters = new TrafficCounters();
+        counters.Record(IPAddress.Parse("93.184.216.34"), 320, upload: false, executablePath: firstApp);
+        counters.Record(IPAddress.Parse("2001:4860::8888"), 180, upload: true, executablePath: firstApp);
+        counters.Record(IPAddress.Loopback, 1000, upload: false, executablePath: secondApp);
+        var row = counters.Sample(TimeSpan.FromSeconds(2)).Applications!.Single();
+        Require(row.Path == firstApp && row.Bytes == new TrafficBytes(320, 180) && row.Rate.UploadMbps > 0,
+            "Application counters must group public IPv4/IPv6 traffic and preserve direction.");
+        Require(counters.Sample(TimeSpan.FromSeconds(2)).Applications?.Count == 0,
+            "An application interval cannot count the same events twice.");
+
+        string temp = Path.Combine(Path.GetTempPath(), $"itm-app-usage-{Guid.NewGuid():N}.db");
+        try
+        {
+            var today = new DateOnly(2026, 2, 28);
+            var store = new ApplicationUsageStore(temp);
+            store.Append(new Dictionary<(DateOnly, string), TrafficBytes>
+            {
+                [(today, firstApp)] = row.Bytes,
+                [(today.AddDays(-1), firstApp)] = new(600, 40),
+                [(new(2026, 1, 31), firstApp)] = new(120, 400)
+            });
+            store.Append(new Dictionary<(DateOnly, string), TrafficBytes> { [(today, firstApp)] = new(10, 20) });
+            var saved = new ApplicationUsageStore(temp).Read(today.AddDays(-1), today.AddDays(-1), today).Single();
+            Require(saved.Today == new TrafficBytes(330, 200) && saved.ThisMonth == new TrafficBytes(930, 240) &&
+                saved.Lifetime == new TrafficBytes(1050, 640) && saved.Range == new TrafficBytes(600, 40),
+                "Persistent application history must preserve exact byte counts and date ranges.");
+
+            Require(BillingCycle.Start(today.AddDays(-1), 31) == new DateOnly(2026, 1, 31) &&
+                BillingCycle.Start(today, 31) == today && BillingCycle.AlertLevel(80_000_000_000, 100) == 80 &&
+                BillingCycle.AlertLevel(100_000_000_000, 100) == 100, "Billing days and thresholds are incorrect.");
+            var schedule = new WebsiteSchedule(Guid.NewGuid(), "owner", 1 << (int)DayOfWeek.Monday, 20 * 60, 6 * 60);
+            Require(!schedule.IsActive(new(2026, 11, 30, 19, 59, 0)) && schedule.IsActive(new(2026, 11, 30, 20, 0, 0)) &&
+                schedule.IsActive(new(2026, 12, 1, 5, 59, 0)) && !schedule.IsActive(new(2026, 12, 1, 6, 0, 0)),
+                "Overnight schedules must carry the selected weekday into the next morning.");
+        }
+        finally { File.Delete(temp); }
+        Console.WriteLine("Per-app public traffic, persistent usage, date ranges, billing and overnight schedules verified.");
     }
 
     private static void CheckWebsiteFilter()

@@ -1,9 +1,13 @@
 using System.IO.Pipes;
 using System.ServiceProcess;
 using InternetTrafficMonitor.Core;
+using Microsoft.Data.Sqlite;
 
 if (args is ["--remove-website-filters"])
-    return (int)await WebsiteFilter.ChangeAsync("reset");
+{
+    int result = (int)await WebsiteFilter.ChangeAsync("reset");
+    return result == 0 ? await BandwidthPolicy.ClearOwnedAsync() : result;
+}
 
 using var service = new TrafficCaptureService();
 ServiceBase.Run(service);
@@ -15,6 +19,8 @@ internal sealed class TrafficCaptureService : ServiceBase
     private NamedPipeServerStream? _pipe;
     private Task? _workers;
     private byte[] _message = StartMessage();
+    private readonly ApplicationUsageStore _usage = ApplicationUsageStore.OpenDefault();
+    private readonly Dictionary<(DateOnly Day, string Path), TrafficBytes> _pendingUsage = [];
 
     public TrafficCaptureService()
     {
@@ -34,7 +40,8 @@ internal sealed class TrafficCaptureService : ServiceBase
         _pipe = pipe;
         _stop = stop;
         _workers = Task.WhenAll(Task.Run(() => CollectAsync(stop.Token)), Task.Run(() => ServeAsync(pipe, activity, stop.Token)),
-            Task.Run(() => dns.RunAsync(stop.Token)), Task.Run(() => PersistWebsiteBlocksAsync(activity, stop.Token)));
+            Task.Run(() => dns.RunAsync(stop.Token)), Task.Run(() => PersistWebsiteBlocksAsync(activity, stop.Token)),
+            Task.Run(() => ApplyWebsiteScheduleAsync(stop.Token)));
     }
 
     protected override void OnStop() => StopCapture();
@@ -71,21 +78,62 @@ internal sealed class TrafficCaptureService : ServiceBase
             cancellationToken.ThrowIfCancellationRequested();
             using (var monitor = new EtwTrafficMonitor())
             {
-                while (monitor.Error is null)
+                try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
-                    if (monitor.Running && monitor.Error is null)
+                    while (monitor.Error is null)
                     {
-                        var report = new CaptureServiceReport(monitor.Sample(), "Windows capture service is running.");
-                        Volatile.Write(ref _message, CaptureServiceProtocol.Encode(report));
+                        await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
+                        if (monitor.Running && monitor.Error is null)
+                        {
+                            var sample = monitor.Sample();
+                            PersistAppUsage(sample.Applications);
+                            var report = new CaptureServiceReport(sample, "Windows capture service is running.");
+                            Volatile.Write(ref _message, CaptureServiceProtocol.Encode(report));
+                        }
                     }
                 }
+                finally { PersistAppUsage(monitor.Running ? monitor.Sample().Applications : null); }
 
                 Volatile.Write(ref _message, CaptureServiceProtocol.Encode(
                     new(null, $"Windows IP capture unavailable. Retrying. {monitor.Error}")));
             }
 
             await Task.Delay(TimeSpan.FromSeconds(8), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private void PersistAppUsage(IReadOnlyList<ApplicationTraffic>? apps)
+    {
+        var day = DateOnly.FromDateTime(DateTime.Now);
+        foreach (var app in apps ?? [])
+        {
+            var key = (day, app.Path);
+            if (_pendingUsage.TryGetValue(key, out var previous) || _pendingUsage.Count < 8192)
+                _pendingUsage[key] = new(previous.Download + app.Bytes.Download, previous.Upload + app.Bytes.Upload);
+        }
+        if (_pendingUsage.Count == 0)
+            return;
+        try
+        {
+            _usage.Append(_pendingUsage);
+            _pendingUsage.Clear();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException)
+        {
+            // Retry pending intervals on the next sample.
+        }
+    }
+
+    private ApplicationUsageReport ReadApplicationUsage(DateOnly first, DateOnly last)
+    {
+        try
+        {
+            return new(_usage.Read(first, last, DateOnly.FromDateTime(DateTime.Now)),
+                "Public IPv4/IPv6 traffic attributed to executables on this PC.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException)
+        {
+            return new([], "The Windows service could not read application history. Retry shortly.", Available: false);
         }
     }
 
@@ -99,7 +147,7 @@ internal sealed class TrafficCaptureService : ServiceBase
             try
             {
                 await CaptureServiceProtocol.SendSnapshotAsync(pipe, Volatile.Read(ref _message), timeout.Token,
-                    () => activity.Read(CaptureServiceProtocol.IdentifyClient(pipe)))
+                    () => activity.Read(CaptureServiceProtocol.IdentifyClient(pipe)), ReadApplicationUsage)
                     .ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is IOException or OperationCanceledException)
@@ -122,6 +170,30 @@ internal sealed class TrafficCaptureService : ServiceBase
                 activity.PersistBlockedDomains();
         }
         finally { activity.PersistBlockedDomains(); }
+    }
+
+    private static async Task ApplyWebsiteScheduleAsync(CancellationToken shutdown)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
+        do
+        {
+            try
+            {
+                if (WebsiteSchedule.Read() is { } schedule)
+                {
+                    bool enabled = schedule.IsActive(DateTime.Now);
+                    var result = enabled == WebsiteFilter.Read().AdultEnabled ? WebsiteFilterResult.Success :
+                        await WebsiteFilter.ChangeAsync(enabled ? "scheduled-on" : "scheduled-off", scheduleId: schedule.Id);
+                    schedule.SetStatus(result == WebsiteFilterResult.Success
+                        ? enabled ? "Adult Filter is on during the scheduled hours." : "Adult Filter is off outside the scheduled hours."
+                        : $"Windows could not apply the scheduled filter ({result}). The service will retry.");
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                // Another policy operation can be writing at startup. Try the next tick.
+            }
+        } while (await timer.WaitForNextTickAsync(shutdown).ConfigureAwait(false));
     }
 
     private static byte[] StartMessage() =>

@@ -54,7 +54,7 @@ public partial class MainWindow : Window
                 return;
 
             _started = true;
-            RefreshWebsiteFilter();
+            InitializeExtendedTools();
             try
             {
                 _taskbar = new TaskbarMeter(ShowDashboard, ExitMonitor, findTaskbarSlot);
@@ -98,6 +98,8 @@ public partial class MainWindow : Window
             await UpdateTrafficAsync();
             if (WebsiteActivityGrid.IsVisible || AdultFilterBlocksGrid.IsVisible)
                 await RefreshWebsiteActivityAsync();
+            PollWebsiteSchedule();
+            await RefreshAppUsageAsync();
             if (IsVisible && LiveToggle.IsChecked == true && !_changingRule)
                 await RefreshAsync(includeRules: false);
         };
@@ -184,6 +186,7 @@ public partial class MainWindow : Window
         string trafficBasis;
         var snapshot = report is not null ? report.Snapshot
             : _ipMonitor is { Running: true, Error: null } monitor ? monitor.Sample() : null;
+        OnApplicationTraffic(snapshot?.Applications);
         if (snapshot is not null)
         {
             _lastTraffic = snapshot;
@@ -258,6 +261,7 @@ public partial class MainWindow : Window
                 period.Start == period.End ? $"{period.Start:dd MMM yyyy}" : $"{period.Start:dd MMM yyyy} – {period.End:dd MMM yyyy}",
                 FormatBytes(period.Bytes.Download), FormatBytes(period.Bytes.Upload),
                 FormatBytes(period.Bytes.Download + period.Bytes.Upload))).ToArray();
+            await RefreshBudgetAsync();
         }
         catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
         {
@@ -553,15 +557,17 @@ public partial class MainWindow : Window
             await ChangeRuleAsync(row, block: !row.IsBlocked);
     }
 
-    private async Task ChangeRuleAsync(ApplicationRow row, bool block)
+    private Task ChangeRuleAsync(ApplicationRow row, bool block) => ChangeRuleAsync(row.Path, row.Name, block);
+
+    private async Task ChangeRuleAsync(string? executablePath, string name, bool block)
     {
-        if (_changingRule || row.Path is not { } path || RuleActionRestriction(path, block) is not null)
+        if (_changingRule || executablePath is not { } path || RuleActionRestriction(path, block) is not null)
             return;
 
         string action = block ? "Block outbound traffic" : "Remove outbound block rule";
         string question = block
-            ? $"Block outbound traffic for {row.Name}, including local network traffic?\n\n{path}"
-            : $"Remove the outbound block rule for {row.Name}?\n\n{path}";
+            ? $"Block outbound traffic for {name}, including local network traffic?\n\n{path}"
+            : $"Remove the outbound block rule for {name}?\n\n{path}";
         if (MessageBox.Show(this, question, action, MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
@@ -579,7 +585,7 @@ public partial class MainWindow : Window
 
             StatusText.Text = exitCode switch
             {
-                0 => block ? $"Outbound block rule enabled for {row.Name}." : $"Outbound block rule removed for {row.Name}.",
+                0 => block ? $"Outbound block rule enabled for {name}." : $"Outbound block rule removed for {name}.",
                 App.FirewallExitBase + (int)FirewallWriteResult.InvalidTarget => "The selected executable is unavailable or unsupported.",
                 App.FirewallExitBase + (int)FirewallWriteResult.AccessDenied => "Windows denied permission to change the firewall rule.",
                 App.FirewallExitBase + (int)FirewallWriteResult.PolicyManaged => "An administrator policy overrides local firewall rules.",

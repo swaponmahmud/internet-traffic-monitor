@@ -1,8 +1,6 @@
 using System.Diagnostics;
-using System.ComponentModel;
 using System.Globalization;
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -37,7 +35,7 @@ public enum WebsiteFilterResult
 
 public static class WebsiteFilter
 {
-    private const string StatePath = @"HKEY_LOCAL_MACHINE\SOFTWARE\CloudCoreSoft\InternetTrafficMonitor";
+    internal const string StatePath = @"HKEY_LOCAL_MACHINE\SOFTWARE\CloudCoreSoft\InternetTrafficMonitor";
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     public static WebsiteFilterState Read()
@@ -86,14 +84,16 @@ public static class WebsiteFilter
             label.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')) ? ascii : null;
     }
 
-    public static async Task<WebsiteFilterResult> ChangeAsync(string action, string? value = null, bool subdomains = false)
+    public static async Task<WebsiteFilterResult> ChangeAsync(string action, string? value = null, bool subdomains = false,
+        object? schedule = null, Guid? scheduleId = null)
     {
-        if (action is not ("adult-on" or "adult-off" or "manual-on" or "block" or "allow" or "remove" or "reset"))
+        if (action is not ("adult-on" or "adult-off" or "manual-on" or "block" or "allow" or "remove" or "reset" or
+            "schedule-set" or "schedule-clear" or "scheduled-on" or "scheduled-off"))
             return WebsiteFilterResult.Failed;
         string? domain = value is null ? null : NormalizeDomain(value);
         if ((action is "block" or "allow" or "remove") && domain is null)
             return WebsiteFilterResult.InvalidDomain;
-        if (action is "block" or "adult-on" or "manual-on")
+        if (action is "block" or "adult-on" or "manual-on" or "scheduled-on")
         {
             try
             {
@@ -119,35 +119,8 @@ public static class WebsiteFilter
                 return WebsiteFilterResult.BlockResponderUnavailable;
         }
 
-        var request = JsonSerializer.Serialize(new { action, domain, subdomains });
-        string encodedRequest = Convert.ToBase64String(Encoding.UTF8.GetBytes(request));
-        var assembly = typeof(WebsiteFilter).Assembly;
-        using var resource = assembly.GetManifestResourceStream("InternetTrafficMonitor.Core.WebsiteFilterPolicy.ps1")
-            ?? throw new InvalidOperationException("Website filtering policy script is missing.");
-        using var reader = new StreamReader(resource);
-        string script = "$encodedRequest = '" + encodedRequest + "'\n" + reader.ReadToEnd();
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,
-            "WindowsPowerShell", "v1.0", "powershell.exe"))
-        {
-            CreateNoWindow = true,
-            UseShellExecute = false
-        };
-        start.ArgumentList.Add("-NoProfile");
-        start.ArgumentList.Add("-NonInteractive");
-        start.ArgumentList.Add("-EncodedCommand");
-        start.ArgumentList.Add(Convert.ToBase64String(Encoding.Unicode.GetBytes(script)));
-        try
-        {
-            using var process = Process.Start(start);
-            if (process is null)
-                return WebsiteFilterResult.Failed;
-            await process.WaitForExitAsync().ConfigureAwait(false);
-            return Enum.IsDefined(typeof(WebsiteFilterResult), process.ExitCode)
-                ? (WebsiteFilterResult)process.ExitCode : WebsiteFilterResult.Failed;
-        }
-        catch (Win32Exception)
-        {
-            return WebsiteFilterResult.Failed;
-        }
+        int result = await WindowsPolicyCommand.RunAsync("WebsiteFilterPolicy.ps1",
+            new { action, domain, subdomains, schedule, scheduleId }).ConfigureAwait(false);
+        return Enum.IsDefined(typeof(WebsiteFilterResult), result) ? (WebsiteFilterResult)result : WebsiteFilterResult.Failed;
     }
 }

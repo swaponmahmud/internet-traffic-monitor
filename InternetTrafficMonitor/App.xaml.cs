@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Globalization;
 using InternetTrafficMonitor.Core;
 
 namespace InternetTrafficMonitor;
@@ -10,6 +11,24 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--bandwidth-limit", var executable, var rate])
+        {
+            Shutdown(uint.TryParse(rate, NumberStyles.None, CultureInfo.InvariantCulture, out uint bits)
+                ? BandwidthPolicy.SetAsync(executable, bits).GetAwaiter().GetResult() : 52);
+            return;
+        }
+        if (e.Args is ["--website-schedule", "off"])
+        {
+            Shutdown((int)WebsiteSchedule.ChangeAsync().GetAwaiter().GetResult());
+            return;
+        }
+        if (e.Args is ["--website-schedule", var days, var start, var end])
+        {
+            Shutdown(int.TryParse(days, out int mask) && int.TryParse(start, out int first) && int.TryParse(end, out int last) &&
+                WebsiteSchedule.IsValid(mask, first, last) ?
+                (int)WebsiteSchedule.ChangeAsync(mask, first, last).GetAwaiter().GetResult() : (int)WebsiteFilterResult.Failed);
+            return;
+        }
         if (e.Args.Length > 0 && e.Args[0] == "--website-filter")
         {
             var result = e.Args switch

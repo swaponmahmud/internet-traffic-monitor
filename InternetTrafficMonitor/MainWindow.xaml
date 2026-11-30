@@ -119,6 +119,9 @@
         <Style x:Key="PortCellText" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
             <Setter Property="FontFamily" Value="Consolas"/>
         </Style>
+        <Style x:Key="ExecutablePathCell" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+            <Setter Property="ToolTip" Value="{Binding Path}"/>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="24">
@@ -391,10 +394,19 @@
                   <TabItem x:Name="AdultFilterBlocksTab" Header="Adult Filter _blocks">
                     <Grid Margin="0,8,0,0" Loaded="WebsiteActivity_Loaded">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                        <WrapPanel Margin="0,0,0,8">
+                            <Label Content="Domain" Target="{Binding ElementName=AdultBlockSearch}"/>
+                            <TextBox x:Name="AdultBlockSearch" Width="218" Padding="4" Margin="0,0,10,0" TextChanged="AdultBlockFilter_Changed"/>
+                            <Label Content="From" Target="{Binding ElementName=AdultBlockFrom}"/>
+                            <DatePicker x:Name="AdultBlockFrom" Width="125" SelectedDateChanged="AdultBlockFilter_Changed"/>
+                            <Label Content="Through" Target="{Binding ElementName=AdultBlockTo}"/>
+                            <DatePicker x:Name="AdultBlockTo" Width="125" SelectedDateChanged="AdultBlockFilter_Changed"/>
+                        </WrapPanel>
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
                             <DataGrid x:Name="AdultFilterBlocksGrid" AutomationProperties.Name="Domains blocked by Adult Filter">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Last blocked" Width="170"
@@ -405,7 +417,7 @@
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Border>
-                        <TextBlock x:Name="AdultFilterBlocksStatus" Grid.Row="1" Margin="0,8,0,0" TextWrapping="Wrap"
+                        <TextBlock x:Name="AdultFilterBlocksStatus" Grid.Row="2" Margin="0,8,0,0" TextWrapping="Wrap"
                                    Foreground="{StaticResource Muted}" FontSize="12"
                                    Text="Reading Adult Filter blocks…"/>
                     </Grid>
@@ -441,6 +453,28 @@
                                    Text="Turn on Adult Filter to record domain requests."/>
                     </Grid>
                   </TabItem>
+                  <TabItem Header="_Schedule">
+                    <StackPanel Margin="12,14" HorizontalAlignment="Left">
+                        <WrapPanel x:Name="WebsiteScheduleDays" Margin="0,0,0,12">
+                            <CheckBox Content="Mon" Tag="1" Margin="0,0,12,0"/><CheckBox Content="Tue" Tag="2" Margin="0,0,12,0"/>
+                            <CheckBox Content="Wed" Tag="3" Margin="0,0,12,0"/><CheckBox Content="Thu" Tag="4" Margin="0,0,12,0"/>
+                            <CheckBox Content="Fri" Tag="5" Margin="0,0,12,0"/><CheckBox Content="Sat" Tag="6" Margin="0,0,12,0"/>
+                            <CheckBox Content="Sun" Tag="0" Margin="0,0,12,0"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,0,0,10">
+                            <Label Content="Start (HH:mm)" Target="{Binding ElementName=WebsiteScheduleStart}"/>
+                            <TextBox x:Name="WebsiteScheduleStart" Text="20:00" Width="78" Padding="4" Margin="0,0,12,0"/>
+                            <Label Content="End (HH:mm)" Target="{Binding ElementName=WebsiteScheduleEnd}"/>
+                            <TextBox x:Name="WebsiteScheduleEnd" Text="06:00" Width="78" Padding="4"/>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Save schedule" Click="SaveWebsiteSchedule_Click" Margin="0,0,8,0"/>
+                            <Button Content="Disable schedule" Click="DisableWebsiteSchedule_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="WebsiteScheduleStatus" Text="Schedule is off." Margin="0,10,0,0"
+                                   MaxWidth="620" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+                    </StackPanel>
+                  </TabItem>
                 </TabControl>
                 <TextBlock x:Name="WebsiteStatus" Grid.Row="2" Margin="0,8,0,0" TextWrapping="Wrap"
                            Foreground="{StaticResource Muted}" FontSize="12" AutomationProperties.LiveSetting="Polite"
@@ -464,6 +498,107 @@
                     <TextBlock x:Name="AboutStatus" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
+          </TabItem>
+          <TabItem x:Name="AppUsageTab" Header="App _Usage">
+            <Grid Margin="0,10,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <WrapPanel Margin="0,0,0,8">
+                    <Label Content="Search apps" Target="{Binding ElementName=AppUsageSearch}"/>
+                    <TextBox x:Name="AppUsageSearch" Width="200" Padding="4" Margin="0,0,10,0" TextChanged="AppUsageSearch_Changed"/>
+                    <Label Content="From" Target="{Binding ElementName=AppUsageFrom}"/>
+                    <DatePicker x:Name="AppUsageFrom" Width="120"/>
+                    <Label Content="Through" Target="{Binding ElementName=AppUsageTo}"/>
+                    <DatePicker x:Name="AppUsageTo" Width="120" Margin="0,0,8,0"/>
+                    <Button Content="Refresh usage" Click="RefreshAppUsage_Click"/>
+                </WrapPanel>
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                    <DataGrid x:Name="AppUsageGrid" AutomationProperties.Name="Application bandwidth and data history">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Executable" Binding="{Binding Name}" Width="2*" MinWidth="130" ElementStyle="{StaticResource ExecutablePathCell}"/>
+                            <DataGridTextColumn Header="Download" Binding="{Binding DownloadRate}" Width="112"/>
+                            <DataGridTextColumn Header="Upload" Binding="{Binding UploadRate}" Width="112"/>
+                            <DataGridTextColumn Header="Today" Binding="{Binding Today}" Width="90"/>
+                            <DataGridTextColumn Header="This month" Binding="{Binding Month}" Width="96"/>
+                            <DataGridTextColumn Header="Lifetime" Binding="{Binding Lifetime}" Width="96"/>
+                            <DataGridTextColumn Header="Selected dates" Binding="{Binding Range}" Width="110"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+                <WrapPanel Grid.Row="2" Margin="0,9,0,0">
+                    <Label Content="Selected app upload cap (Mbps)" Target="{Binding ElementName=AppBandwidthLimit}"/>
+                    <TextBox x:Name="AppBandwidthLimit" Width="76" Padding="4" Margin="0,0,8,0"/>
+                    <Button Content="Apply cap" Click="SetBandwidthLimit_Click" Margin="0,0,8,0"/>
+                    <Button Content="Remove cap" Click="RemoveBandwidthLimit_Click"/>
+                </WrapPanel>
+                <TextBlock x:Name="AppUsageStatus" Grid.Row="3" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Foreground="{StaticResource Muted}" Text="Reading application usage…"/>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Network _Tools">
+            <TabControl Margin="0,10,0,0">
+                <TabItem Header="_Data limit">
+                    <StackPanel Margin="12" HorizontalAlignment="Left">
+                        <WrapPanel Margin="0,0,0,10">
+                            <Label Content="Monthly limit (GB)" Target="{Binding ElementName=BudgetLimit}"/>
+                            <TextBox x:Name="BudgetLimit" Width="90" Padding="4" Margin="0,0,10,0"/>
+                            <Label Content="Billing day (1–31)" Target="{Binding ElementName=BudgetDay}"/>
+                            <TextBox x:Name="BudgetDay" Width="70" Padding="4" Margin="0,0,10,0"/>
+                            <Button Content="Save limit" Click="SaveBudget_Click"/>
+                        </WrapPanel>
+                        <ProgressBar x:Name="BudgetProgress" Height="12" Maximum="100" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="BudgetStatus" TextWrapping="Wrap" MaxWidth="620"
+                                   Foreground="{StaticResource Muted}" Text="Enter a limit to receive 80% and 100% alerts. Enter 0 to disable alerts."/>
+                    </StackPanel>
+                </TabItem>
+                <TabItem Header="App _alerts">
+                    <Grid Margin="8">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <CheckBox x:Name="AppAlertsEnabled" Content="Notify when a new app uses public internet traffic"
+                                  Click="AppAlertsEnabled_Click" Margin="0,0,0,8"/>
+                        <DataGrid x:Name="AppAlertsGrid" Grid.Row="1">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="First seen" Binding="{Binding Time}" Width="160"/>
+                                <DataGridTextColumn Header="Executable path" Binding="{Binding Path}" Width="*" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="Remote IP" Binding="{Binding Remote}" Width="165"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <Button Grid.Row="2" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                Content="Block selected app" Click="AlertBlock_Click"/>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="_CSV reports">
+                    <StackPanel Margin="12" HorizontalAlignment="Left">
+                        <WrapPanel Margin="0,0,0,10">
+                            <ComboBox x:Name="ReportType" SelectedIndex="0" Width="187" Margin="0,0,10,0" AutomationProperties.Name="Report type">
+                                <ComboBoxItem Content="Daily PC usage"/>
+                                <ComboBoxItem Content="Application usage"/>
+                                <ComboBoxItem Content="Adult Filter blocks"/>
+                            </ComboBox>
+                            <Label Content="From" Target="{Binding ElementName=ReportFrom}"/>
+                            <DatePicker x:Name="ReportFrom" Width="120"/>
+                            <Label Content="Through" Target="{Binding ElementName=ReportTo}"/>
+                            <DatePicker x:Name="ReportTo" Width="120" Margin="0,0,8,0"/>
+                            <Button x:Name="ReportExportButton" Content="Export CSV" Click="ExportReport_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="ReportStatus" TextWrapping="Wrap" MaxWidth="620" Foreground="{StaticResource Muted}"/>
+                    </StackPanel>
+                </TabItem>
+                <TabItem Header="_Diagnostics">
+                    <Grid Margin="8">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Button x:Name="RunDiagnosticsButton" Margin="0,0,0,8" HorizontalAlignment="Left"
+                                Content="Test DNS and gateway" Click="RunDiagnostics_Click"/>
+                        <DataGrid x:Name="DiagnosticsGrid" Grid.Row="1">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Test" Binding="{Binding Test}" Width="180"/>
+                                <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+            </TabControl>
           </TabItem>
         </TabControl>
 

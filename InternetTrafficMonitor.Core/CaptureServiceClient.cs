@@ -60,6 +60,26 @@ public static class CaptureServiceClient
         return new(null, "Website activity is unavailable until the updated Windows service is running.");
     }
 
+    public static async Task<ApplicationUsageReport> ReadApplicationUsageAsync(DateOnly first, DateOnly last)
+    {
+        uint processId = GetRunningServiceProcessId();
+        if (processId != 0)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            try
+            {
+                return await CaptureServiceProtocol.ReadApplicationUsageAsync(CaptureServiceProtocol.PipeName,
+                    processId, first, last, timeout.Token).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException
+                                                 or OperationCanceledException or InvalidDataException)
+            {
+                // The service may be stopping or answering another request.
+            }
+        }
+        return new([], "Application history is unavailable until the updated Windows service is running.", Available: false);
+    }
+
     private static uint GetRunningServiceProcessId()
     {
         using var manager = OpenSCManager(null, null, ScManagerConnect);

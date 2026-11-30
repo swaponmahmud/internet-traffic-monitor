@@ -1,12 +1,12 @@
 <Project Sdk="WixToolset.Sdk/6.0.2">
   <PropertyGroup>
     <InstallerPlatform>x64</InstallerPlatform>
-    <OutputName Condition="'$(StoreRelease)' != 'true'">InternetTrafficMonitor-Setup-1.0.8-x64</OutputName>
-    <OutputName Condition="'$(StoreRelease)' == 'true'">InternetTrafficMonitor-Store-1.0.8-x64</OutputName>
+    <OutputName Condition="'$(StoreRelease)' != 'true'">InternetTrafficMonitor-Setup-1.1.0-x64</OutputName>
+    <OutputName Condition="'$(StoreRelease)' == 'true'">InternetTrafficMonitor-Store-1.1.0-x64</OutputName>
     <OutputType>Package</OutputType>
-    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == '' and '$(StoreRelease)' == 'true'">$(MSBuildProjectDirectory)\..\artifacts\release-1.0.8\store-app</AppPayloadDirectory>
-    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.0.8\app</AppPayloadDirectory>
-    <CapturePayloadDirectory Condition="'$(CapturePayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.0.8\service</CapturePayloadDirectory>
+    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == '' and '$(StoreRelease)' == 'true'">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.0\store-app</AppPayloadDirectory>
+    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.0\app</AppPayloadDirectory>
+    <CapturePayloadDirectory Condition="'$(CapturePayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.0\service</CapturePayloadDirectory>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WixToolset.UI.wixext" Version="6.0.2" />

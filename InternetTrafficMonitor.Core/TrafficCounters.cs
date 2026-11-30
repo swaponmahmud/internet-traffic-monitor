@@ -16,17 +16,21 @@ public readonly record struct TrafficRates(double DownloadMbps, double UploadMbp
 
 public sealed record PeerTraffic(IPAddress Address, bool IsPublic, TrafficRates Rate, TrafficBytes SinceStart);
 
-public sealed record TrafficSnapshot(TrafficRates PublicRate, IReadOnlyList<PeerTraffic> Peers, bool PeerLimitReached);
+public sealed record ApplicationTraffic(string Path, TrafficRates Rate, TrafficBytes Bytes, string RemoteAddress);
+
+public sealed record TrafficSnapshot(TrafficRates PublicRate, IReadOnlyList<PeerTraffic> Peers, bool PeerLimitReached,
+    IReadOnlyList<ApplicationTraffic>? Applications = null);
 
 public sealed class TrafficCounters
 {
     private const int MaximumPeers = 4096;
     private readonly Dictionary<IPAddress, PeerCounter> _peers = [];
+    private readonly Dictionary<string, (TrafficBytes Bytes, IPAddress Remote)> _apps = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _gate = new();
     private TrafficBytes _publicInterval;
     private bool _peerLimitReached;
 
-    public void Record(IPAddress address, int bytes, bool upload)
+    public void Record(IPAddress address, int bytes, bool upload, string? executablePath = null)
     {
         if (bytes <= 0)
             return;
@@ -38,6 +42,13 @@ public sealed class TrafficCounters
 
         lock (_gate)
         {
+            if (executablePath is { Length: > 0 and <= 1024 } && IsPublicAddress(address))
+            {
+                if (_apps.TryGetValue(executablePath, out var application))
+                    _apps[executablePath] = (Add(application.Bytes, bytes, upload), address);
+                else if (_apps.Count < 512)
+                    _apps.Add(executablePath, (Add(default, bytes, upload), address));
+            }
             if (!_peers.TryGetValue(address, out var peer))
             {
                 bool isPublic = IsPublicAddress(address);
@@ -71,8 +82,11 @@ public sealed class TrafficCounters
                 counter.Interval = default;
             }
 
-            var snapshot = new TrafficSnapshot(_publicInterval.ToRates(elapsed), rows, _peerLimitReached);
+            var apps = _apps.Select(pair => new ApplicationTraffic(pair.Key, pair.Value.Bytes.ToRates(elapsed),
+                pair.Value.Bytes, pair.Value.Remote.ToString())).ToArray();
+            var snapshot = new TrafficSnapshot(_publicInterval.ToRates(elapsed), rows, _peerLimitReached, apps);
             _publicInterval = default;
+            _apps.Clear();
             return snapshot;
         }
     }
@@ -80,8 +94,10 @@ public sealed class TrafficCounters
     private static TrafficBytes Add(TrafficBytes counts, int bytes, bool upload) =>
         upload ? counts with { Upload = counts.Upload + bytes } : counts with { Download = counts.Download + bytes };
 
-    private static bool IsPublicAddress(IPAddress address)
+    public static bool IsPublicAddress(IPAddress address)
     {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
         Span<byte> bytes = stackalloc byte[16];
         if (!address.TryWriteBytes(bytes, out int length))
             return false;

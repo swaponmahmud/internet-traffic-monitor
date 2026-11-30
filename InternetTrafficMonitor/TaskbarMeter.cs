@@ -56,6 +56,7 @@ internal sealed class TaskbarMeter : IDisposable
                     openDashboard();
             };
             _icon.Visible = true;
+            _icon.BalloonTipClicked += (_, _) => openDashboard();
 #if !MICROSOFT_STORE
             _ = RefreshPlacementAsync();
 #endif
@@ -71,6 +72,12 @@ internal sealed class TaskbarMeter : IDisposable
             _graphic.Dispose();
             throw;
         }
+    }
+
+    public void Notify(string title, string message)
+    {
+        if (!_disposed)
+            _icon.ShowBalloonTip(6000, title, message, WinForms.ToolTipIcon.Info);
     }
 
     public void Update(TrafficRates? rates, string basis)

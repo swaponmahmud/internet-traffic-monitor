@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft" Version="1.0.8"
+  <Package Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft" Version="1.1.0"
            UpgradeCode="97495E1A-0C7F-4650-8C17-C195666B51F9" Scope="perMachine" Compressed="yes">
     <SummaryInformation Description="Internet Traffic Monitor x64 installer"/>
     <Icon Id="MonitorIcon.exe" SourceFile="!(bindpath.Brand)InternetTrafficMonitor.ico"/>

@@ -29,7 +29,10 @@ public partial class MainWindow
             WebsiteDnsButton.Content = hasSavedDns ? "Restore original DNS" : "Resume manual blocks";
             WebsiteDnsButton.Visibility = !_websiteState.AdultEnabled && (hasSavedDns || hasBlocks)
                 ? Visibility.Visible : Visibility.Collapsed;
-            AdultFilterButton.IsEnabled = !_applyingWebsitePolicy;
+            AdultFilterButton.IsEnabled = !_applyingWebsitePolicy && _websiteSchedule is null;
+            AdultFilterButton.ToolTip = _websiteSchedule is null
+                ? "Toggle adult-site and malware filtering for Windows DNS"
+                : "Change or disable the schedule in Website Blocking → Schedule.";
             WebsiteControls.IsEnabled = !_applyingWebsitePolicy;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException
@@ -81,6 +84,7 @@ public partial class MainWindow
             {
                 _adultFilterBlocks = blocks;
                 AdultFilterBlocksGrid.ItemsSource = blocks;
+                ApplyAdultBlockFilters();
             }
             AdultFilterBlocksStatus.Text = report.AdultFilterBlocksStatus ?? report.Status;
         }

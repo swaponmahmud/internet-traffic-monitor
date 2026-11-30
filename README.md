@@ -2,9 +2,9 @@
 
 Internet Traffic Monitor is a light-themed Windows network monitor from CloudCoreSoft. It shows which applications are connected, which ports and remote IPs they use, and how much data the PC transfers. You can block individual executables through Windows Firewall and filter website domains through Windows DNS.
 
-**Current release** · **v1.0.8** · **Windows x64**
+**Current release** · **v1.1.0** · **Windows x64**
 
-[Download the x64 MSI from GitHub Releases](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.0.8)
+[Download the x64 MSI from GitHub Releases](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.0)
 
 ![Applications and endpoint details in the Internet Traffic Monitor dashboard](docs/screenshots/applications.png)
 
@@ -31,6 +31,14 @@ The installed Windows service collects the traffic using Event Tracing for Windo
 
 [IP Traffic screenshot](docs/screenshots/ip-traffic.png)
 
+## Application bandwidth and history
+
+Open **App Usage** to see each executable's live download and upload speed alongside today's usage, this month's usage, lifetime totals, and totals for selected dates. Search by executable name or path. The Windows service records new usage continuously, including while the dashboard is closed. Totals reflect public IPv4/IPv6 traffic that Windows can attribute to a process and begin with this release. Shared services and VPNs can aggregate traffic under one executable.
+
+Select an executable and enter an upload cap in Mbps to create a persistent Windows QoS policy. **Remove cap** removes that application's policy. The cap applies to outbound traffic and needs Windows support for local QoS policy changes. [Windows QoS policy](https://learn.microsoft.com/en-us/windows-server/networking/technologies/qos/qos-policy-top)
+
+[App Usage screenshot](docs/screenshots/application-usage.png)
+
 ## Usage history
 
 **Usage History** tracks total PC adapter usage from the first saved sample. Every period shows the date range, download, upload, and combined data volume.
@@ -48,6 +56,13 @@ The installed Windows service collects the traffic using Event Tracing for Windo
 The app stores this history locally in `%LOCALAPPDATA%\CloudCoreSoft\Internet Traffic Monitor\usage.db`. The history uses monitored adapter counters and can include LAN traffic. It keeps updating while the app runs in the tray. On the same boot, the app can recover some usage after reopening if the adapter counters are intact. A reboot or adapter counter reset starts a fresh baseline, so gaps can occur when the app is fully exited. Existing history from earlier app versions is migrated when available.
 
 [Usage History screenshot](docs/screenshots/usage-history.png)
+
+## Network tools
+
+- **Data limit** uses PC adapter totals and compares them with a monthly GB limit. Set the first day of the billing cycle from 1 to 31. Short months use their last day when the chosen day is unavailable. The app can show 80% and 100% threshold notifications while running, including in the tray. A zero limit disables alerts.
+- **App alerts** optionally reports the first public traffic from a newly observed executable. The view shows its path, remote IP, and first observation time. Select an alert to open the Windows Firewall block confirmation for that executable.
+- **CSV reports** exports daily PC totals, per-application byte totals, or the Adult Filter block list for selected dates. Block exports use each saved domain's most recent block time. The CSV includes raw bytes and opens in spreadsheet software.
+- **Diagnostics** tests the Windows DNS lookup for `example.com` and sends four ICMP requests to the active default gateway. It shows the lookup time, gateway latency, and ICMP packet loss.
 
 ## Application firewall controls
 
@@ -67,9 +82,12 @@ The **Adult Filter** toggle sits in the upper-left corner of the dashboard. **ON
 
 Turning **Adult Filter OFF** restores the saved IPv4 and IPv6 DNS configuration, clears the Windows DNS cache, and pauses manual block rules. Use **Resume manual blocks** in **Rules** to run manual rules on their own. Use **Restore original DNS** when that option appears. **Reset filters** removes the rules and history. Full uninstall also restores the saved DNS configuration.
 
+Open **Website Blocking → Schedule** to select days and start and end times. The Windows service applies those hours in the PC's local time and supports schedules that cross midnight. Disable the schedule to resume manual control of the dashboard toggle.
+
 ### Blocked domains and DNS activity
 
 Select **Adult Filter blocks** beside the toggle to see domains blocked by Cloudflare Families. The list shows the most recent block time and the number of blocked DNS requests per domain. The latest 500 blocked domains are saved on the PC and remain available when filtering is off and after the service restarts. The Windows account that approved activation can read the list in the app. If you upgraded while Adult Filter was already on, turn it off and back on once to approve saving new blocks.
+Use the domain search and date fields to narrow the list by most recent block time.
 
 **Website Blocking → Activity** shows up to 500 recent DNS entries grouped by domain and result, including the latest request time and count. **Blocked only** narrows that view to Adult Filter and manual blocks. This general activity list stays in service memory and restarts with a new activation session or a service restart. The logs contain domain names and DNS outcomes. Individual web page URLs and contents are outside their scope.
 
@@ -79,7 +97,7 @@ Select **Adult Filter blocks** beside the toggle to see domains blocked by Cloud
 
 ## Install or update
 
-1. Download `InternetTrafficMonitor-Setup-1.0.8-x64.msi` from the [v1.0.8 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.0.8).
+1. Download `InternetTrafficMonitor-Setup-1.1.0-x64.msi` from the [v1.1.0 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.0).
 2. If a version is running, exit it from the notification area. Open the MSI and approve the Windows administrator prompt.
 3. Select **Open Internet Traffic Monitor** on the Finish screen, or launch the app from Start.
 
@@ -102,8 +120,8 @@ Usage totals are kept in the local SQLite database. Live endpoint and per-IP tra
 Build the direct installer on Windows with the .NET 10 SDK. WiX 6 is resolved by the installer project.
 
 ~~~powershell
-dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o .\artifacts\release-1.0.8\app
-dotnet publish .\InternetTrafficMonitor.Service\InternetTrafficMonitor.Service.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o .\artifacts\release-1.0.8\service
+dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o .\artifacts\release-1.1.0\app
+dotnet publish .\InternetTrafficMonitor.Service\InternetTrafficMonitor.Service.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o .\artifacts\release-1.1.0\service
 dotnet build .\Installer\InternetTrafficMonitor.Installer.wixproj -c Release -o .\artifacts\setup
 ~~~
 
@@ -117,7 +135,7 @@ dotnet build .\InternetTrafficMonitor.Smoke\InternetTrafficMonitor.Smoke.csproj 
 To build the unsigned Store variant, reuse the published service from the direct build and publish the Store desktop payload separately.
 
 ~~~powershell
-dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -p:StoreRelease=true --artifacts-path .\artifacts\release-1.0.8\store-build -o .\artifacts\release-1.0.8\store-app
+dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -p:StoreRelease=true --artifacts-path .\artifacts\release-1.1.0\store-build -o .\artifacts\release-1.1.0\store-app
 dotnet build .\Installer\InternetTrafficMonitor.Installer.wixproj -c Release -p:StoreRelease=true -o .\artifacts\store-unsigned
 ~~~
 

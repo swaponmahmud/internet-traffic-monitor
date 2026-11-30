@@ -20,9 +20,10 @@ public sealed record CaptureServiceReport(TrafficSnapshot? Snapshot, string Stat
 public static class CaptureServiceProtocol
 {
     public const string PipeName = "CloudCoreSoft.InternetTrafficMonitor.Capture.v1";
-    private const int MaxPayloadBytes = 2 * 1024 * 1024;
+    private const int MaxPayloadBytes = 10 * 1024 * 1024;
     private const byte ReadSnapshot = 1;
     private const byte ReadActivity = 2;
+    private const byte ReadAppUsage = 3;
     private const uint TokenQuery = 0x0008;
     private const int TokenUser = 1;
     private static readonly PipeAccessRights ClientRights =
@@ -51,7 +52,8 @@ public static class CaptureServiceProtocol
         var snapshot = report.Snapshot;
         var peers = snapshot?.Peers.Select(peer => new WirePeer(peer.Address.ToString(),
             peer.IsPublic, peer.Rate, peer.SinceStart)).ToArray();
-        return EncodeFrame(new WireReport(report.Status, snapshot?.PublicRate, snapshot?.PeerLimitReached ?? false, peers));
+        return EncodeFrame(new WireReport(report.Status, snapshot?.PublicRate, snapshot?.PeerLimitReached ?? false, peers,
+            snapshot?.Applications?.ToArray()));
     }
 
     private static byte[] EncodeFrame<T>(T value)
@@ -67,13 +69,23 @@ public static class CaptureServiceProtocol
     }
 
     public static async Task SendSnapshotAsync(Stream connection, byte[] message, CancellationToken cancellationToken,
-        Func<WebsiteActivityReport>? readActivity = null)
+        Func<WebsiteActivityReport>? readActivity = null, Func<DateOnly, DateOnly, ApplicationUsageReport>? readAppUsage = null)
     {
         // Each request is a single byte selecting a read-only report.
         var request = new byte[1];
         await connection.ReadExactlyAsync(request, cancellationToken).ConfigureAwait(false);
         if (request[0] == ReadActivity && readActivity is not null)
             message = EncodeFrame(readActivity());
+        else if (request[0] == ReadAppUsage && readAppUsage is not null)
+        {
+            var dates = new byte[8];
+            await connection.ReadExactlyAsync(dates, cancellationToken).ConfigureAwait(false);
+            int first = BinaryPrimitives.ReadInt32LittleEndian(dates);
+            int last = BinaryPrimitives.ReadInt32LittleEndian(dates.AsSpan(4));
+            if (first < 0 || last < first || last > DateOnly.MaxValue.DayNumber)
+                return;
+            message = EncodeFrame(readAppUsage(DateOnly.FromDayNumber(first), DateOnly.FromDayNumber(last)));
+        }
         else if (request[0] != ReadSnapshot)
             return;
 
@@ -97,7 +109,7 @@ public static class CaptureServiceProtocol
                     rows.Add(new(address, peer.IsPublic, peer.Rate, peer.SinceStart));
             }
 
-            snapshot = new(rates, rows, report.PeerLimitReached);
+            snapshot = new(rates, rows, report.PeerLimitReached, report.Applications);
         }
 
         return new(snapshot, report.Status);
@@ -106,6 +118,17 @@ public static class CaptureServiceProtocol
     public static Task<WebsiteActivityReport> ReadWebsiteActivityAsync(string pipeName, uint expectedProcessId,
         CancellationToken cancellationToken) => ReadFrameAsync<WebsiteActivityReport>(pipeName, expectedProcessId,
             ReadActivity, TokenImpersonationLevel.Identification, cancellationToken);
+
+    public static Task<ApplicationUsageReport> ReadApplicationUsageAsync(string pipeName, uint expectedProcessId,
+        DateOnly first, DateOnly last, CancellationToken cancellationToken)
+    {
+        var request = new byte[9];
+        request[0] = ReadAppUsage;
+        BinaryPrimitives.WriteInt32LittleEndian(request.AsSpan(1), first.DayNumber);
+        BinaryPrimitives.WriteInt32LittleEndian(request.AsSpan(5), last.DayNumber);
+        return ReadFrameAsync<ApplicationUsageReport>(pipeName, expectedProcessId, request,
+            TokenImpersonationLevel.Anonymous, cancellationToken);
+    }
 
     public static string? IdentifyClient(NamedPipeServerStream pipe)
     {
@@ -139,6 +162,10 @@ public static class CaptureServiceProtocol
     }
 
     private static async Task<T> ReadFrameAsync<T>(string pipeName, uint expectedProcessId, byte request,
+        TokenImpersonationLevel identity, CancellationToken cancellationToken) =>
+        await ReadFrameAsync<T>(pipeName, expectedProcessId, new[] { request }, identity, cancellationToken).ConfigureAwait(false);
+
+    private static async Task<T> ReadFrameAsync<T>(string pipeName, uint expectedProcessId, byte[] request,
         TokenImpersonationLevel identity, CancellationToken cancellationToken)
     {
         using var client = new NamedPipeClientStream(".", pipeName, ClientRights, PipeOptions.Asynchronous,
@@ -148,7 +175,7 @@ public static class CaptureServiceProtocol
             actualProcessId != expectedProcessId)
             throw new IOException("The pipe does not belong to the registered capture service.");
 
-        await client.WriteAsync(new byte[] { request }, cancellationToken).ConfigureAwait(false);
+        await client.WriteAsync(request, cancellationToken).ConfigureAwait(false);
         var prefix = new byte[sizeof(int)];
         await client.ReadExactlyAsync(prefix, cancellationToken).ConfigureAwait(false);
         int length = BinaryPrimitives.ReadInt32LittleEndian(prefix);
@@ -179,6 +206,7 @@ public static class CaptureServiceProtocol
     private static extern bool GetTokenInformation(SafeAccessTokenHandle token, int informationClass, nint buffer,
         int bufferLength, out int returnLength);
 
-    private sealed record WireReport(string Status, TrafficRates? PublicRate, bool PeerLimitReached, WirePeer[]? Peers);
+    private sealed record WireReport(string Status, TrafficRates? PublicRate, bool PeerLimitReached, WirePeer[]? Peers,
+        ApplicationTraffic[]? Applications);
     private sealed record WirePeer(string Address, bool IsPublic, TrafficRates Rate, TrafficBytes SinceStart);
 }

@@ -75,6 +75,18 @@ internal static class StoreScreenshots
             new History("Lifetime", "01 Oct 2026 – 30 Nov 2026", "352.54 GB", "64.28 GB", "416.82 GB")
         };
         Find<TextBlock>("HistoryStatus").Text = "Recording since 01 Oct 2026";
+        Find<DatePicker>("AppUsageFrom").SelectedDate = new DateTime(2026, 11, 1);
+        Find<DatePicker>("AppUsageTo").SelectedDate = new DateTime(2026, 11, 30);
+        Find<DataGrid>("AppUsageGrid").ItemsSource = new[]
+        {
+            new { Name = "SampleBrowser.exe", DownloadRate = "58.92 Mbps", UploadRate = "8.60 Mbps",
+                Today = "1.82 GB", Month = "42.32 GB", Lifetime = "103.81 GB", Range = "42.32 GB" },
+            new { Name = "SyncClient.exe", DownloadRate = "22.48 Mbps", UploadRate = "5.20 Mbps",
+                Today = "736.20 MB", Month = "16.77 GB", Lifetime = "29.20 GB", Range = "16.77 GB" },
+            new { Name = "MeetingDesk.exe", DownloadRate = "11.00 Mbps", UploadRate = "3.00 Mbps",
+                Today = "489.80 MB", Month = "12.50 GB", Lifetime = "26.14 GB", Range = "12.50 GB" }
+        };
+        Find<TextBlock>("AppUsageStatus").Text = "Public IPv4/IPv6 traffic attributed to executables on this PC.";
 
         // Render the shipping WPF view without raising the window's Loaded event and starting capture.
         var dashboard = (UIElement)window.Content;
@@ -93,10 +105,13 @@ internal static class StoreScreenshots
         host.RootVisual = surface;
 
         string[] files = ["01-Applications.png", "02-IP-Traffic.png", "03-Usage-History.png",
-            "04-Website-Blocking.png", "05-Website-Activity.png", "06-Adult-Filter-Blocks.png"];
+            "04-Website-Blocking.png", "05-Website-Activity.png", "06-Adult-Filter-Blocks.png", "07-Application-Usage.png"];
         for (int index = 0; index < files.Length; index++)
         {
-            views.SelectedIndex = Math.Min(index, 3);
+            if (index == 6)
+                views.SelectedItem = Find<TabItem>("AppUsageTab");
+            else
+                views.SelectedIndex = Math.Min(index, 3);
             if (index == 5)
                 Find<TabControl>("WebsiteViews").SelectedItem = Find<TabItem>("AdultFilterBlocksTab");
             else if (index == 4)

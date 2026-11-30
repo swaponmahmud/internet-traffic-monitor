@@ -135,6 +135,33 @@ try {
     if (-not $locked) { exit 45 }
     if ($request.action -eq 'reset' -and -not (Test-Path -LiteralPath $key)) { exit 0 }
 
+    if ($request.action -eq 'schedule-set') {
+        $hours = $request.schedule
+        if ($hours.days -lt 1 -or $hours.days -gt 127 -or $hours.startMinutes -lt 0 -or $hours.startMinutes -ge 1440 -or
+            $hours.endMinutes -lt 0 -or $hours.endMinutes -ge 1440 -or $hours.startMinutes -eq $hours.endMinutes) { exit 45 }
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        try { $owner = $identity.User.Value } finally { $identity.Dispose() }
+        if (-not (Test-Path -LiteralPath $key)) { $null = New-Item -Path $key -Force }
+        $saved = @{ id = [guid]::NewGuid().ToString(); owner = $owner; days = $hours.days;
+            startMinutes = $hours.startMinutes; endMinutes = $hours.endMinutes } | ConvertTo-Json -Compress
+        $null = New-ItemProperty -LiteralPath $key -Name WebsiteSchedule -Value $saved -PropertyType String -Force
+        exit 0
+    }
+    if ($request.action -eq 'schedule-clear') {
+        Remove-ItemProperty -LiteralPath $key -Name WebsiteSchedule -ErrorAction SilentlyContinue
+        Remove-ItemProperty -LiteralPath $key -Name WebsiteScheduleStatus -ErrorAction SilentlyContinue
+        if ((Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).WebsiteSchedule) { exit 45 }
+        exit 0
+    }
+    $scheduled = $null
+    if ($request.action -in @('scheduled-on', 'scheduled-off')) {
+        $saved = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).WebsiteSchedule
+        if (-not $saved) { exit 0 }
+        $scheduled = $saved | ConvertFrom-Json
+        if ($scheduled.id -ne $request.scheduleId -or -not $scheduled.owner) { exit 0 }
+        $request.action = if ($request.action -eq 'scheduled-on') { 'adult-on' } else { 'adult-off' }
+    }
+
     $old = Read-Plan
     $next = Read-Plan
     switch ($request.action) {
@@ -203,8 +230,12 @@ try {
         $next.adapters = @(Restore-Adapters $old.adapters)
     }
     if ($request.action -eq 'adult-on') {
-        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        try { $next.activityOwner = $identity.User.Value } finally { $identity.Dispose() }
+        if ($scheduled) {
+            $next.activityOwner = $scheduled.owner
+        } else {
+            $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+            try { $next.activityOwner = $identity.User.Value } finally { $identity.Dispose() }
+        }
         $next.activitySession = [guid]::NewGuid().ToString()
         if ($old.activityOwner -ne $next.activityOwner -or -not $old.activityHistory) {
             $next.activityHistory = [guid]::NewGuid().ToString()
@@ -213,6 +244,8 @@ try {
     Save-Plan $next
     if ($request.action -eq 'reset') {
         Remove-ItemProperty -LiteralPath "$key\AdultFilterHistory" -Name 'BlockedDomains' -ErrorAction SilentlyContinue
+        Remove-ItemProperty -LiteralPath $key -Name WebsiteSchedule -ErrorAction SilentlyContinue
+        Remove-ItemProperty -LiteralPath $key -Name WebsiteScheduleStatus -ErrorAction SilentlyContinue
     }
     Clear-DnsClientCache -ErrorAction SilentlyContinue
     if (-not $active) {

@@ -5,6 +5,7 @@ namespace InternetTrafficMonitor.Core;
 
 public sealed record UsagePeriod(string Name, DateOnly Start, DateOnly End, TrafficBytes Bytes);
 public sealed record UsageSummary(DateOnly Since, IReadOnlyList<UsagePeriod> Periods);
+public sealed record DailyUsage(DateOnly Date, TrafficBytes Bytes);
 
 public sealed class UsageHistoryStore(string path, TimeZoneInfo timeZone, string? previousPath = null)
 {
@@ -18,6 +19,26 @@ public sealed class UsageHistoryStore(string path, TimeZoneInfo timeZone, string
 
     public static UsageHistoryStore OpenDefault(TimeZoneInfo timeZone) =>
         new(DefaultPath, timeZone, Path.Combine(LocalDataDirectory, "NetScope", "usage.db"));
+
+    public IReadOnlyList<DailyUsage> ReadDays(DateOnly first, DateOnly last)
+    {
+        if (first > last || !File.Exists(_path))
+            return [];
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _path, DefaultTimeout = 2, Mode = SqliteOpenMode.ReadOnly, Pooling = false
+        }.ToString());
+        db.Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT day, downloaded, uploaded FROM usage_day WHERE day BETWEEN $first AND $last ORDER BY day";
+        cmd.Parameters.AddWithValue("$first", FormatDate(first));
+        cmd.Parameters.AddWithValue("$last", FormatDate(last));
+        using var reader = cmd.ExecuteReader();
+        var rows = new List<DailyUsage>();
+        while (reader.Read())
+            rows.Add(new(ParseDate(reader.GetString(0)), new(reader.GetInt64(1), reader.GetInt64(2))));
+        return rows;
+    }
 
     public UsageSummary Record(AdapterCounterSample sample)
     {

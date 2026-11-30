@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using Microsoft.Diagnostics.Tracing.Parsers;
 using Microsoft.Diagnostics.Tracing.Session;
 
@@ -7,6 +8,7 @@ namespace InternetTrafficMonitor.Core;
 public sealed class EtwTrafficMonitor : IDisposable
 {
     private readonly TrafficCounters _counters = new();
+    private readonly Dictionary<int, string?> _paths = [];
     private readonly object _gate = new();
     private TraceEventSession? _session;
     private bool _disposed;
@@ -39,19 +41,21 @@ public sealed class EtwTrafficMonitor : IDisposable
                     return;
 
                 _session = session;
-                session.EnableKernelProvider(KernelTraceEventParser.Keywords.NetworkTCPIP);
+                session.EnableKernelProvider(KernelTraceEventParser.Keywords.NetworkTCPIP |
+                    KernelTraceEventParser.Keywords.Process);
             }
 
             var source = session.Source;
             var kernel = source.Kernel;
-            kernel.TcpIpSend += data => _counters.Record(data.daddr, data.size, upload: true);
-            kernel.TcpIpRecv += data => _counters.Record(data.saddr, data.size, upload: false);
-            kernel.TcpIpSendIPV6 += data => _counters.Record(data.daddr, data.size, upload: true);
-            kernel.TcpIpRecvIPV6 += data => _counters.Record(data.saddr, data.size, upload: false);
-            kernel.UdpIpSend += data => _counters.Record(data.daddr, data.size, upload: true);
-            kernel.UdpIpRecv += data => _counters.Record(data.saddr, data.size, upload: false);
-            kernel.UdpIpSendIPV6 += data => _counters.Record(data.daddr, data.size, upload: true);
-            kernel.UdpIpRecvIPV6 += data => _counters.Record(data.saddr, data.size, upload: false);
+            kernel.ProcessStart += data => RememberProcess(data.ProcessID, data.ImageFileName);
+            kernel.TcpIpSend += data => Record(data.daddr, data.ProcessID, data.size, upload: true);
+            kernel.TcpIpRecv += data => Record(data.saddr, data.ProcessID, data.size, upload: false);
+            kernel.TcpIpSendIPV6 += data => Record(data.daddr, data.ProcessID, data.size, upload: true);
+            kernel.TcpIpRecvIPV6 += data => Record(data.saddr, data.ProcessID, data.size, upload: false);
+            kernel.UdpIpSend += data => Record(data.daddr, data.ProcessID, data.size, upload: true);
+            kernel.UdpIpRecv += data => Record(data.saddr, data.ProcessID, data.size, upload: false);
+            kernel.UdpIpSendIPV6 += data => Record(data.daddr, data.ProcessID, data.size, upload: true);
+            kernel.UdpIpRecvIPV6 += data => Record(data.saddr, data.ProcessID, data.size, upload: false);
             _lastSample = Stopwatch.GetTimestamp();
             _running = true;
             source.Process();
@@ -67,6 +71,27 @@ public sealed class EtwTrafficMonitor : IDisposable
             lock (_gate)
                 _session = null;
         }
+    }
+
+    private void Record(IPAddress address, int process, int bytes, bool upload)
+    {
+        string? path = null;
+        if (process > 4 && TrafficCounters.IsPublicAddress(address) && !_paths.TryGetValue(process, out path))
+            path = RememberProcess(process);
+        _counters.Record(address, bytes, upload, path);
+    }
+
+    private string? RememberProcess(int process, string? imagePath = null)
+    {
+        if (process <= 4)
+            return null;
+        if (_paths.Count >= 8192)
+            _paths.Clear();
+        // The start event still contains the image name if the process exits before its traffic is delivered.
+        string? path = imagePath is not null && Path.IsPathFullyQualified(imagePath)
+            ? imagePath : NetworkSnapshot.IdentifyProcess(process).Path;
+        _paths[process] = path;
+        return path;
     }
 
     public void Dispose()

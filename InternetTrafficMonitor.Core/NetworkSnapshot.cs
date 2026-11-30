@@ -81,7 +81,7 @@ public static class NetworkSnapshot
             .ToArray();
     }
 
-    private static (string Key, string Name, string? Path) IdentifyProcess(int id)
+    internal static (string Key, string Name, string? Path) IdentifyProcess(int id)
     {
         string name = id == 0 ? "Unassigned" : $"PID {id}";
         try
