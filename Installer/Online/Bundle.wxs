@@ -1,0 +1,27 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Bundle Id="CloudCoreSoft.InternetTrafficMonitor.Setup" Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft"
+          Version="1.1.2" IconSourceFile="../../InternetTrafficMonitor/Assets/InternetTrafficMonitor.ico"
+          DisableModify="yes" DisableRemove="yes" HelpUrl="https://cloudcoresoft.com">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" ThemeFile="SetupTheme.xml" LicenseUrl=""
+          SuppressOptionsUI="yes"
+          LaunchTarget="[ProgramFiles64Folder]CloudCoreSoft\Internet Traffic Monitor\InternetTrafficMonitor.exe"/>
+    </BootstrapperApplication>
+    <netfx:DotNetCoreSearch Id="FindDesktopRuntime" Variable="DesktopRuntimeVersion"
+                          RuntimeType="desktop" Platform="x64" MajorVersion="10"/>
+    <Chain>
+      <ExePackage Id="MicrosoftDesktopRuntime" DetectCondition="DesktopRuntimeVersion &gt;= v10.0.15"
+                  InstallArguments="/install /quiet /norestart" PerMachine="yes" Permanent="yes" Vital="yes">
+        <!-- Pin the official Microsoft release asset and its published SHA-512. -->
+        <ExePackagePayload Name="windowsdesktop-runtime-10.0.15-win-x64.exe"
+                           DownloadUrl="https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-x64.exe"
+                           Size="60066584"
+                           Hash="f838960962172f1a769c49fa600e6f60f56f8d08a28e3cb878890ffc2e3a7a2e1b65697588e23efa767b8b8e8523ec01f55e875120507dde16d9a0869102dab3"/>
+      </ExePackage>
+      <!-- Windows Installer owns repair and removal from Installed Apps. -->
+      <MsiPackage Id="Monitor" SourceFile="$(var.SlimInstaller)" Visible="yes" Permanent="yes" Vital="yes"/>
+    </Chain>
+  </Bundle>
+</Wix>

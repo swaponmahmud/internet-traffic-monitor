@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Theme xmlns="http://wixtoolset.org/schemas/v4/thmutil">
+  <Font Id="0" Height="-14" Weight="400" Foreground="windowtext" Background="window">Segoe UI</Font>
+  <Font Id="1" Height="-23" Weight="600" Foreground="windowtext" Background="window">Segoe UI</Font>
+  <Window Width="480" Height="224" HexStyle="100a0000" FontId="0" Caption="Internet Traffic Monitor Setup">
+    <Label X="20" Y="16" Width="-20" Height="32" FontId="1" Visible="yes">Internet Traffic Monitor</Label>
+    <Page Name="Loading">
+      <Label X="20" Y="65" Width="-20" Height="44" FontId="0">Checking this PC for the required Runtime…</Label>
+    </Page>
+    <Page Name="Install">
+      <Label Name="RuntimeRequirement" X="20" Y="65" Width="-20" Height="82" FontId="0" DisablePrefix="yes">
+        <Text>Microsoft .NET Desktop Runtime 10 (x64) is required. Setup will download it from Microsoft and install it before installing Internet Traffic Monitor and its Windows service.</Text>
+        <Text Condition="DesktopRuntimeVersion &gt;= v10.0.15">The required .NET Desktop Runtime is ready. Setup will install Internet Traffic Monitor and its Windows service.</Text>
+      </Label>
+      <Button Name="InstallButton" X="-108" Y="-18" Width="154" Height="30" FontId="0" TabStop="yes"
+              ElevationShieldCondition="NOT WixBundleElevated">
+        <Text>Download &amp;&amp; Install</Text>
+        <Text Condition="DesktopRuntimeVersion &gt;= v10.0.15">Install</Text>
+      </Button>
+      <Button Name="InstallCancelButton" X="-18" Y="-18" Width="82" Height="30" FontId="0" TabStop="yes">
+        <Text>Cancel</Text>
+        <CloseWindowAction/>
+      </Button>
+    </Page>
+    <Page Name="Progress">
+      <Label X="20" Y="65" Width="-20" Height="24" FontId="0">Installing on this PC…</Label>
+      <Label Name="OverallProgressPackageText" X="20" Y="95" Width="-20" Height="24" FontId="0"/>
+      <Progressbar Name="OverallCalculatedProgressbar" X="20" Y="126" Width="-20" Height="17"/>
+      <Button Name="ProgressCancelButton" X="-18" Y="-18" Width="82" Height="30" FontId="0" TabStop="yes">Cancel</Button>
+    </Page>
+    <Page Name="Success">
+      <Label X="20" Y="65" Width="-20" Height="64" FontId="0">Setup completed successfully.</Label>
+      <Label X="20" Y="124" Width="-20" Height="25" FontId="0" VisibleCondition="WixStdBARestartRequired">Windows needs to restart to finish setup.</Label>
+      <Button Name="LaunchButton" X="-108" Y="-18" Width="100" Height="30" FontId="0" TabStop="yes" HideWhenDisabled="yes">Open app</Button>
+      <Button Name="SuccessRestartButton" X="-108" Y="-18" Width="100" Height="30" FontId="0" TabStop="yes" HideWhenDisabled="yes">Restart</Button>
+      <Button Name="SuccessCloseButton" X="-18" Y="-18" Width="82" Height="30" FontId="0" TabStop="yes">
+        <Text>Close</Text>
+        <CloseWindowAction/>
+      </Button>
+    </Page>
+    <Page Name="Failure">
+      <Label X="20" Y="58" Width="-20" Height="28" FontId="0">Setup could not finish.</Label>
+      <Hypertext Name="FailureMessageText" X="20" Y="92" Width="-20" Height="53" FontId="0" HideWhenDisabled="yes"/>
+      <Hypertext Name="FailureLogFileLink" X="20" Y="149" Width="-20" Height="21" FontId="0" HideWhenDisabled="yes">View the &lt;a&gt;setup log&lt;/a&gt;</Hypertext>
+      <Button Name="FailureCloseButton" X="-18" Y="-18" Width="82" Height="30" FontId="0" TabStop="yes">
+        <Text>Close</Text>
+        <CloseWindowAction/>
+      </Button>
+    </Page>
+    <Page Name="Modify">
+      <Label X="20" Y="65" Width="-20" Height="55" FontId="0">Choose an action for the installed app.</Label>
+      <Button Name="RepairButton" X="-192" Y="-18" Width="82" Height="30" FontId="0" TabStop="yes">Repair</Button>
+      <Button Name="UninstallButton" X="-105" Y="-18" Width="82" Height="30" FontId="0" TabStop="yes">Uninstall</Button>
+      <Button Name="ModifyCancelButton" X="-18" Y="-18" Width="82" Height="30" FontId="0" TabStop="yes">
+        <Text>Close</Text>
+        <CloseWindowAction/>
+      </Button>
+    </Page>
+  </Window>
+</Theme>

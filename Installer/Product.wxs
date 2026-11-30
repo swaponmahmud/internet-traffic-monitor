@@ -1,5 +1,6 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft" Version="1.1.1"
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Package Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft" Version="1.1.2"
            UpgradeCode="97495E1A-0C7F-4650-8C17-C195666B51F9" Scope="perMachine" Compressed="yes">
     <SummaryInformation Description="Internet Traffic Monitor x64 installer"/>
     <Icon Id="MonitorIcon.exe" SourceFile="!(bindpath.Brand)InternetTrafficMonitor.ico"/>
@@ -7,6 +8,12 @@
     <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
                   DowngradeErrorMessage="A newer version of Internet Traffic Monitor is already installed."/>
     <MediaTemplate EmbedCab="yes"/>
+    <?if $(var.SlimMsi) = true ?>
+    <netfx:DotNetCompatibilityCheck Property="ITMDESKTOPRUNTIME" RuntimeType="desktop" Platform="x64"
+                                   Version="10.0.15" RollForward="latestPatch"/>
+    <Launch Condition='Installed OR ITMDESKTOPRUNTIME = "0"'
+            Message="Microsoft .NET Desktop Runtime 10.0.15 or newer (x64) is required. Run Internet Traffic Monitor Setup to install it."/>
+    <?endif?>
     <Property Id="DefaultUIFont" Value="WixUI_Font_Normal"/>
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Internet Traffic Monitor"/>
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1"/>
