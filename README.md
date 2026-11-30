@@ -2,9 +2,9 @@
 
 Internet Traffic Monitor is a light-themed Windows network monitor from CloudCoreSoft. It shows which applications are connected, which ports and remote IPs they use, and how much data the PC transfers. You can block individual executables through Windows Firewall and filter website domains through Windows DNS.
 
-**Current release** · **v1.1.0** · **Windows x64**
+**Current release** · **v1.1.1** · **Windows x64**
 
-[Download the x64 MSI from GitHub Releases](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.0)
+[Download the x64 MSI from GitHub Releases](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.1)
 
 ![Applications and endpoint details in the Internet Traffic Monitor dashboard](docs/screenshots/applications.png)
 
@@ -19,7 +19,7 @@ Internet Traffic Monitor is a light-themed Windows network monitor from CloudCor
 
 - The dashboard shows separate download, upload, and combined rates. With capture active, the dashboard uses public IP traffic for its internet estimate. It uses adapter counters as a fallback. Adapter counters can include LAN traffic.
 - The dashboard and taskbar meter use the same rate formatter. The live figures switch between kbps, Mbps, and Gbps. They use decimal network units with 1 Gbps equal to 1,000 Mbps.
-- The direct MSI has a compact light meter placed inside the primary Windows taskbar near the notification area when space is available. It shows download above upload and retries placement when the Windows Explorer layout changes.
+- The direct MSI has a compact light meter inside the primary Windows taskbar. On Windows 11 it uses an app-owned window positioned in a free part of the taskbar, preferring the space immediately before the notification area. The meter moves when Explorer rearranges its buttons and hides when the taskbar is hidden or covered.
 - Click the meter or the Windows notification area icon to open the dashboard. Minimizing or closing the main window keeps monitoring in the notification area. Its menu can hide the meter or exit the application.
 - The separate Microsoft Store build uses the notification area icon and tooltip for its speed display.
 
@@ -97,7 +97,7 @@ Use the domain search and date fields to narrow the list by most recent block ti
 
 ## Install or update
 
-1. Download `InternetTrafficMonitor-Setup-1.1.0-x64.msi` from the [v1.1.0 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.0).
+1. Download `InternetTrafficMonitor-Setup-1.1.1-x64.msi` from the [v1.1.1 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.1).
 2. If a version is running, exit it from the notification area. Open the MSI and approve the Windows administrator prompt.
 3. Select **Open Internet Traffic Monitor** on the Finish screen, or launch the app from Start.
 
@@ -120,8 +120,8 @@ Usage totals are kept in the local SQLite database. Live endpoint and per-IP tra
 Build the direct installer on Windows with the .NET 10 SDK. WiX 6 is resolved by the installer project.
 
 ~~~powershell
-dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o .\artifacts\release-1.1.0\app
-dotnet publish .\InternetTrafficMonitor.Service\InternetTrafficMonitor.Service.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o .\artifacts\release-1.1.0\service
+dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o .\artifacts\release-1.1.1\app
+dotnet publish .\InternetTrafficMonitor.Service\InternetTrafficMonitor.Service.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -o .\artifacts\release-1.1.1\service
 dotnet build .\Installer\InternetTrafficMonitor.Installer.wixproj -c Release -o .\artifacts\setup
 ~~~
 
@@ -135,7 +135,7 @@ dotnet build .\InternetTrafficMonitor.Smoke\InternetTrafficMonitor.Smoke.csproj 
 To build the unsigned Store variant, reuse the published service from the direct build and publish the Store desktop payload separately.
 
 ~~~powershell
-dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -p:StoreRelease=true --artifacts-path .\artifacts\release-1.1.0\store-build -o .\artifacts\release-1.1.0\store-app
+dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -p:StoreRelease=true --artifacts-path .\artifacts\release-1.1.1\store-build -o .\artifacts\release-1.1.1\store-app
 dotnet build .\Installer\InternetTrafficMonitor.Installer.wixproj -c Release -p:StoreRelease=true -o .\artifacts\store-unsigned
 ~~~
 

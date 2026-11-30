@@ -24,6 +24,8 @@ internal static class Program
             return CheckWindowsTrace();
         if (args is ["--taskbar"])
             return CheckTaskbarLifecycle();
+        if (args is ["--taskbar-modern"])
+            return CheckTaskbarLifecycle(modern: true);
 
         CheckEndpoints(IPAddress.Loopback);
         CheckEndpoints(IPAddress.IPv6Loopback);
@@ -142,13 +144,13 @@ internal static class Program
         Console.WriteLine("The outbound column shows Block, Unblock, and unavailable states.");
     }
 
-    private static int CheckTaskbarLifecycle()
+    private static int CheckTaskbarLifecycle(bool modern = false)
     {
         var temp = Directory.CreateTempSubdirectory("InternetTrafficMonitor-Smoke-");
         string historyPath = Path.Combine(temp.FullName, "usage.db");
         try
         {
-            return CheckTaskbarLifecycle(new UsageHistoryStore(historyPath, TimeZoneInfo.Local));
+            return CheckTaskbarLifecycle(new UsageHistoryStore(historyPath, TimeZoneInfo.Local), modern);
         }
         finally
         {
@@ -157,18 +159,27 @@ internal static class Program
         }
     }
 
-    private static int CheckTaskbarLifecycle(UsageHistoryStore historyStore)
+    private static int CheckTaskbarLifecycle(UsageHistoryStore historyStore, bool modern)
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var shell = new Window
         {
-            Width = 980, Height = 45, WindowStyle = WindowStyle.None, ShowInTaskbar = false,
-            ShowActivated = false, Opacity = 0
+            Width = 720, Height = 48, Left = 30, Top = 35, WindowStyle = WindowStyle.None, ShowInTaskbar = false,
+            ShowActivated = false, ResizeMode = ResizeMode.NoResize, Topmost = modern, Opacity = modern ? 1 : 0
         };
         nint shellHandle = new WindowInteropHelper(shell).EnsureHandle();
+        if (modern)
+            shell.Show();
+
+        var origin = modern ? shell.PointToScreen(new Point()) : new Point();
+        double dpi = VisualTreeHelper.GetDpi(shell).DpiScaleX;
+        var slot = modern
+            ? new TaskbarSlot(shellHandle, (int)origin.X + (int)(400 * dpi), (int)origin.Y + (int)(7 * dpi),
+                (int)(99 * dpi), (int)(34 * dpi), Overlay: true)
+            : new TaskbarSlot(shellHandle, 480, 5, 99, 34);
         var peer = new PeerTraffic(IPAddress.Parse("192.0.2.55"), false, new(1, 0.5), new(1000, 500));
         var report = new CaptureServiceReport(new(new(1, 0.5), [peer], false), "Windows capture service is running.");
-        var dashboard = new MainWindow(false, () => new TaskbarSlot(shellHandle, 680, 5, 99, 34), historyStore,
+        var dashboard = new MainWindow(false, () => slot, historyStore,
             () => Task.FromResult(report))
         {
             ShowActivated = false
@@ -194,8 +205,9 @@ internal static class Program
                 Require(((FrameworkElement)dashboard.FindName("TrafficCards")).ToolTip as string
                     == "Internet estimate from public IP traffic",
                     "The speed cards should keep the traffic source available in their tooltip");
-                Require(meterHost is not null && TaskbarDock.GetParent(meterHost.Handle) == shellHandle,
-                    "The meter HWND should be a child of the taskbar host");
+                Require(meterHost is not null && (!modern || TaskbarDock.IsWindowVisible(meterHost.Handle)) &&
+                    TaskbarDock.GetParent(meterHost.Handle) == (modern ? 0 : shellHandle),
+                    "The meter HWND should be visible in the appropriate taskbar placement mode");
                 var meter = (TaskbarMeterView)meterHost!.RootVisual;
                 var open = (Button)meter.FindName("MeterButton");
 
@@ -212,6 +224,22 @@ internal static class Program
                 open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Require(dashboard.IsVisible, "The meter did not reopen the dashboard");
 
+                if (modern)
+                {
+                    shell.Hide();
+                    for (int attempt = 0; attempt < 60 && !meterHost.IsDisposed; attempt++)
+                        await Task.Delay(50);
+                    Require(meterHost.IsDisposed, "The overlay should disappear when the taskbar is hidden");
+                    shell.Show();
+                    for (int attempt = 0; attempt < 60 && meterHost.IsDisposed; attempt++)
+                    {
+                        await Task.Delay(50);
+                        meterHost = PresentationSource.CurrentSources.OfType<HwndSource>()
+                            .SingleOrDefault(source => source.RootVisual is TaskbarMeterView) ?? meterHost;
+                    }
+                    Require(!meterHost.IsDisposed, "The overlay should return when the taskbar becomes visible");
+                }
+
                 exitCode = 0;
             }
             catch (Exception exception)
@@ -227,7 +255,9 @@ internal static class Program
         if (exitCode != 0)
             return exitCode;
         Require(meterHost?.IsDisposed == true, "The meter did not close with the application");
-        Console.WriteLine("Native child attachment, minimize, dashboard restore, and meter shutdown verified.");
+        Console.WriteLine(modern
+            ? "Visible top-level meter, dashboard restore, hide and reattach verified."
+            : "Native child attachment, minimize, dashboard restore, and meter shutdown verified.");
         return 0;
     }
 
@@ -486,6 +516,15 @@ internal static class Program
             "The meter must leave occupied taskbar buttons clickable");
         Require(TaskbarDock.Fit(1, new Rect(0, 1020, 1920, 60), new Rect(1600, 1020, 320, 60), [], 144)
             is { Width: 148, Height: 51 }, "The slot must scale with the taskbar DPI");
+        Require(TaskbarDock.Fit(1, bar, tray, [new Rect(1560, 1040, 80, 40)], 96, modern: true)
+            is { X: 1457, Y: 1043, Overlay: true }, "The Windows 11 meter must find another safe gap if the preferred gap is taken");
+        Require(TaskbarDock.Fit(1, bar, Rect.Empty, [new Rect(760, 1040, 345, 40)], 96, modern: true)
+            is { X: 1657, Y: 1043, Overlay: true }, "The Windows 11 meter must preserve the clock area when the tray HWND is absent");
+        Require(TaskbarDock.Fit(1, bar, tray, [new Rect(0, 1040, 1680, 40)], 96, modern: true) is null &&
+            TaskbarDock.Fit(1, new Rect(0, 1078, 1920, 2), Rect.Empty, [], 96, modern: true) is null,
+            "A full or hidden Windows 11 taskbar must not be covered");
+        Require(TaskbarDock.Fit(1, new Rect(-1920, 1016, 1920, 64), new Rect(-300, 1016, 300, 64), [], 144, modern: true)
+            is { X: -454, Y: 1022, Width: 148, Height: 51, Overlay: true }, "The Windows 11 overlay must use physical screen coordinates");
     }
 
     private static void CheckTrafficCounters()

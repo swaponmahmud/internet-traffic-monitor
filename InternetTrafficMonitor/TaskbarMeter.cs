@@ -87,6 +87,11 @@ internal sealed class TaskbarMeter : IDisposable
         _icon.Text = $"{MonitorProduct.Name}: ↓ {download}   ↑ {upload}";
 #if !MICROSOFT_STORE
         _view.SetRates(rates, basis);
+        if (_attached && _dock.HideIfObstructed())
+        {
+            _attached = false;
+            PlacementChanged?.Invoke(PlacementStatus);
+        }
         _ = RefreshPlacementAsync();
 #endif
     }
@@ -109,8 +114,8 @@ internal sealed class TaskbarMeter : IDisposable
             if (!_disposed && _showMeter.Checked)
             {
                 _attached = _dock.Apply(slot);
-                _showMeter.ToolTipText = _attached ? "The meter is inside the taskbar next to the tray."
-                    : "The meter appears when Windows has space next to the tray.";
+                _showMeter.ToolTipText = _attached ? "The meter is inside the taskbar."
+                    : "The meter appears when Windows has space in the taskbar.";
                 PlacementChanged?.Invoke(PlacementStatus);
             }
         }
