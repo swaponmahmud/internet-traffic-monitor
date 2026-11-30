@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>InternetTrafficMonitor</AssemblyName>
+    <Product>Internet Traffic Monitor</Product>
+    <Company>CloudCoreSoft</Company>
+    <Version>1.0.8</Version>
+    <ApplicationIcon>Assets\InternetTrafficMonitor.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(StoreRelease)' == 'true'">
+    <DefineConstants>$(DefineConstants);MICROSOFT_STORE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(StoreRelease)' == 'true'">
+    <Compile Remove="TaskbarMeterView.xaml.cs" />
+    <Page Remove="TaskbarMeterView.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+    <InternalsVisibleTo Include="InternetTrafficMonitor.Smoke" />
+    <Resource Include="Assets\InternetTrafficMonitor.ico" />
+    <Content Include="..\Installer\ThirdPartyNotices\*.txt" Link="ThirdPartyNotices\%(Filename)%(Extension)"
+             CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="..\InternetTrafficMonitor.Core\InternetTrafficMonitor.Core.csproj" />
+  </ItemGroup>
+</Project>

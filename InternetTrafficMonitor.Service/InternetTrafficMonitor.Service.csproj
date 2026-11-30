@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>InternetTrafficMonitor.Capture</AssemblyName>
+    <Product>Internet Traffic Monitor</Product>
+    <Company>CloudCoreSoft</Company>
+    <Version>1.0.8</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\InternetTrafficMonitor.Core\InternetTrafficMonitor.Core.csproj" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.15" />
+  </ItemGroup>
+</Project>

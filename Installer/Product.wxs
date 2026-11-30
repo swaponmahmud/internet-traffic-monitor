@@ -1,0 +1,81 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft" Version="1.0.8"
+           UpgradeCode="97495E1A-0C7F-4650-8C17-C195666B51F9" Scope="perMachine" Compressed="yes">
+    <SummaryInformation Description="Internet Traffic Monitor x64 installer"/>
+    <Icon Id="MonitorIcon.exe" SourceFile="!(bindpath.Brand)InternetTrafficMonitor.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="MonitorIcon.exe"/>
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Internet Traffic Monitor is already installed."/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Property Id="DefaultUIFont" Value="WixUI_Font_Normal"/>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Internet Traffic Monitor"/>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1"/>
+    <CustomAction Id="LaunchMonitor" FileRef="MonitorExecutable" ExeCommand=""
+                  Execute="immediate" Return="asyncNoWait"/>
+    <CustomAction Id="ClearWebsiteFilters" FileRef="CaptureExecutableFile" ExeCommand="--remove-website-filters"
+                  Execute="deferred" Impersonate="no" Return="check"/>
+    <InstallExecuteSequence>
+      <Custom Action="ClearWebsiteFilters" Before="StopServices" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE"/>
+    </InstallExecuteSequence>
+    <UI>
+      <UIRef Id="WixUI_Common"/>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="8"/>
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12"/>
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes"/>
+      <DialogRef Id="ErrorDlg"/>
+      <DialogRef Id="FatalError"/>
+      <DialogRef Id="FilesInUse"/>
+      <DialogRef Id="MsiRMFilesInUse"/>
+      <DialogRef Id="PrepareDlg"/>
+      <DialogRef Id="ProgressDlg"/>
+      <DialogRef Id="ResumeDlg"/>
+      <DialogRef Id="UserExit"/>
+      <DialogRef Id="ExitDialog"/>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchMonitor" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed AND ACTION = &quot;INSTALL&quot;"/>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999"/>
+    </UI>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="CloudCoreSoftFolder" Name="CloudCoreSoft">
+        <Directory Id="MonitorProgramFolder" Name="Internet Traffic Monitor">
+          <Directory Id="CaptureFolder" Name="Capture"/>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder"/>
+    <Feature Id="Monitor" Title="Internet Traffic Monitor" Level="1">
+      <ComponentGroupRef Id="DesktopFiles"/>
+      <ComponentGroupRef Id="CaptureFiles"/>
+    </Feature>
+  </Package>
+  <Fragment>
+    <ComponentGroup Id="DesktopFiles" Directory="MonitorProgramFolder">
+      <Files Include="!(bindpath.App)**">
+        <Exclude Files="!(bindpath.App)InternetTrafficMonitor.exe"/>
+      </Files>
+      <Component Id="DesktopExecutable" Guid="*">
+        <File Id="MonitorExecutable" Name="InternetTrafficMonitor.exe"
+              Source="!(bindpath.App)InternetTrafficMonitor.exe" KeyPath="yes">
+          <Shortcut Id="MonitorStartMenu" Directory="ProgramMenuFolder" Name="Internet Traffic Monitor"
+                    Description="Open Internet Traffic Monitor" WorkingDirectory="MonitorProgramFolder"
+                    Advertise="yes" Icon="MonitorIcon.exe" IconIndex="0"/>
+        </File>
+      </Component>
+    </ComponentGroup>
+    <ComponentGroup Id="CaptureFiles" Directory="CaptureFolder">
+      <Files Include="!(bindpath.Capture)**">
+        <Exclude Files="!(bindpath.Capture)InternetTrafficMonitor.Capture.exe"/>
+      </Files>
+      <Component Id="CaptureExecutable" Guid="*">
+        <File Id="CaptureExecutableFile" Name="InternetTrafficMonitor.Capture.exe"
+              Source="!(bindpath.Capture)InternetTrafficMonitor.Capture.exe" KeyPath="yes"/>
+        <ServiceInstall Id="InstallCapture" Name="InternetTrafficMonitorCapture"
+                        DisplayName="Internet Traffic Monitor Capture"
+                        Description="Collects local IP traffic totals and provides them to Internet Traffic Monitor."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes"/>
+        <ServiceControl Id="ControlCapture" Name="InternetTrafficMonitorCapture" Start="install" Stop="both"
+                        Remove="uninstall" Wait="yes"/>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

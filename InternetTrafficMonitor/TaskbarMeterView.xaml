@@ -1,0 +1,52 @@
+<UserControl x:Class="InternetTrafficMonitor.TaskbarMeterView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Background="#F5FAFA" UseLayoutRounding="True" FontFamily="Segoe UI">
+    <UserControl.Resources>
+        <Style x:Key="RateValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#182435"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </UserControl.Resources>
+    <Button x:Name="MeterButton" Click="Open_Click" Cursor="Hand"
+            AutomationProperties.Name="Live network speeds. Open Internet Traffic Monitor."
+            ToolTipService.ShowDuration="9000" Background="#F5FAFA" BorderBrush="#A7C2CD"
+            ToolTip="Open Internet Traffic Monitor">
+        <Button.Template>
+            <ControlTemplate TargetType="Button">
+                <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                        Padding="5,0">
+                    <ContentPresenter VerticalAlignment="Stretch"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Surface" Property="Background" Value="#ECF7F6"/>
+                    </Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter TargetName="Surface" Property="BorderBrush" Value="#13726B"/>
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Button.Template>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="1"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="15"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="↓" Foreground="#126A63" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" x:Name="DownloadValue" Text="—" Style="{StaticResource RateValue}"/>
+            <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#D7E4E9"/>
+            <TextBlock Grid.Row="2" Text="↑" Foreground="#285C9C" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+            <TextBlock Grid.Row="2" Grid.Column="1" x:Name="UploadValue" Text="—" Style="{StaticResource RateValue}"/>
+        </Grid>
+    </Button>
+</UserControl>

@@ -1,0 +1,478 @@
+<Window x:Class="InternetTrafficMonitor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:InternetTrafficMonitor.Core;assembly=InternetTrafficMonitor.Core"
+        Title="{x:Static core:MonitorProduct.Name}" Width="1200" Height="785" MinWidth="960" MinHeight="625"
+        Icon="pack://application:,,,/InternetTrafficMonitor;component/Assets/InternetTrafficMonitor.ico"
+        WindowStartupLocation="CenterScreen" Background="#F5F7FA" Foreground="#182435"
+        FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Panel" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="Edge" Color="#D3DCE6"/>
+        <SolidColorBrush x:Key="Ink" Color="#182435"/>
+        <SolidColorBrush x:Key="Muted" Color="#4F6074"/>
+        <SolidColorBrush x:Key="Accent" Color="#176B64"/>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="16,11"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="13,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.43"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="AdultFilterToggle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#B42318"/>
+            <Setter Property="BorderBrush" Value="#B42318"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinWidth" Value="146"/>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="On">
+                    <Setter Property="Background" Value="#087443"/>
+                    <Setter Property="BorderBrush" Value="#087443"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGrid">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#E3E9F0"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserReorderColumns" Value="False"/>
+            <Setter Property="CanUserSortColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="SelectionUnit" Value="FullRow"/>
+            <Setter Property="RowHeight" Value="31"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#ECF1F6"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#F0F5F9"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#DDF2EE"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Padding="10,0" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+        <Style x:Key="PortCellText" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+            <Setter Property="FontFamily" Value="Consolas"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="DashboardToolbar" Margin="0,0,0,10">
+          <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="AdultFilterButton" IsEnabled="False" Style="{StaticResource AdultFilterToggle}"
+                      Content="Adult Filter · OFF" Click="AdultFilter_Click" Margin="0,0,8,0"
+                      ToolTip="Toggle adult-site and malware filtering for Windows DNS"/>
+              <Button x:Name="AdultFilterBlocksButton" Content="Adult Filter _blocks" Click="AdultFilterBlocks_Click"
+                      ToolTip="View the domains blocked by Adult Filter"/>
+          </StackPanel>
+          <TextBlock x:Name="AdultFilterNotice" Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
+                     TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"
+                     AutomationProperties.LiveSetting="Polite"/>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="EnableTrafficButton" Content="Enable _IP traffic" Click="EnableTraffic_Click"
+                    Background="#E1F3F0" BorderBrush="#A0CFC9" Margin="0,0,12,0"
+                    ToolTip="Reopen the portable app with administrator permission to read Windows traffic events."/>
+            <CheckBox x:Name="LiveToggle" Content="Live connections" IsChecked="True"
+                      Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <Button x:Name="RefreshButton" Click="Refresh_Click" Content="_Refresh"/>
+          </StackPanel>
+        </Grid>
+
+        <UniformGrid x:Name="TrafficCards" Grid.Row="1" Margin="0,0,0,12" Columns="3">
+            <Border Style="{StaticResource Card}" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="Download" Foreground="{StaticResource Muted}"/>
+                    <TextBlock x:Name="DownloadRate" Text="—" FontSize="25" FontWeight="SemiBold"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="Upload" Foreground="{StaticResource Muted}"/>
+                    <TextBlock x:Name="UploadRate" Text="—" FontSize="25" FontWeight="SemiBold"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Total speed" Foreground="{StaticResource Muted}"/>
+                    <TextBlock x:Name="TotalRate" Text="—" FontSize="25" FontWeight="SemiBold"
+                               Foreground="{StaticResource Accent}"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <TabControl x:Name="Views" Grid.Row="2" Grid.RowSpan="2" Background="Transparent"
+                    BorderThickness="0" Padding="0">
+          <TabItem Header="_Applications">
+           <Grid Margin="0,8,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,8" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                        TextBlock.Foreground="{StaticResource Muted}" TextBlock.FontSize="12">
+                <TextBlock Text="Apps "/><TextBlock x:Name="AppCount" Text="—" Margin="0,0,12,0"/>
+                <TextBlock Text="Non-loopback "/><TextBlock x:Name="PeerCount" Text="—" Margin="0,0,12,0"/>
+                <TextBlock Text="Block rules "/><TextBlock x:Name="RuleCount" Text="—"/>
+            </StackPanel>
+            <Label Target="{Binding ElementName=SearchBox}" Content="_Search" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+            <TextBox x:Name="SearchBox" Width="225" Padding="7,3" VerticalContentAlignment="Center"
+                     Background="{StaticResource Panel}" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}"
+                     BorderBrush="{StaticResource Edge}" TextChanged="Filter_Changed"
+                     AutomationProperties.Name="Search by name, path, or process ID"/>
+            <ComboBox x:Name="ScopeFilter" SelectedIndex="0" Margin="8,0,0,0" Width="170"
+                      SelectionChanged="Scope_Changed" AutomationProperties.Name="Application filter">
+                <ComboBoxItem Content="All applications"/>
+                <ComboBoxItem Content="Non-loopback TCP"/>
+                <ComboBoxItem Content="Managed firewall rules"/>
+            </ComboBox>
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="3*" MinHeight="102"/>
+                <RowDefinition Height="11"/>
+                <RowDefinition Height="2*" MinHeight="150"/>
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                <DataGrid x:Name="ApplicationsGrid" SelectionChanged="Application_Changed" AutomationProperties.Name="Applications and ports">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Executable" Binding="{Binding Name}" Width="1.3*" MinWidth="150" ElementStyle="{StaticResource CellText}"/>
+                        <DataGridTextColumn Header="Local TCP ports" Binding="{Binding LocalTcpPorts}" Width="*" MinWidth="125" ElementStyle="{StaticResource PortCellText}"/>
+                        <DataGridTextColumn Header="Local UDP ports" Binding="{Binding LocalUdpPorts}" Width="*" MinWidth="125" ElementStyle="{StaticResource PortCellText}"/>
+                        <DataGridTextColumn Header="Remote TCP ports" Binding="{Binding RemoteTcpPorts}" Width="*" MinWidth="135" ElementStyle="{StaticResource PortCellText}"/>
+                        <DataGridTextColumn Header="TCP peers" Binding="{Binding TcpPeers}" Width="77"/>
+                        <DataGridTemplateColumn Header="Outbound rule" Width="118">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding RuleAction}" Click="RowRule_Click"
+                                            IsEnabled="{Binding RuleActionEnabled}" ToolTip="{Binding RuleTooltip}"
+                                            ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding RuleActionName}"
+                                            MinWidth="74" Height="25" Padding="9,1" HorizontalAlignment="Left"
+                                            VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Setter Property="Background" Value="#FFF4F3"/>
+                                                <Setter Property="BorderBrush" Value="#E4B8B2"/>
+                                                <Setter Property="Foreground" Value="#812E27"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsBlocked}" Value="True">
+                                                        <Setter Property="Background" Value="#E1F3F0"/>
+                                                        <Setter Property="BorderBrush" Value="#A0CFC9"/>
+                                                        <Setter Property="Foreground" Value="#176B64"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="12,8">
+                        <TextBlock x:Name="SelectedName" Text="Select an app to view its connections" FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="SelectedPath" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    </StackPanel>
+                    <DataGrid x:Name="EndpointsGrid" Grid.Row="1" AutomationProperties.Name="Connection endpoints and ports">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="62"/>
+                            <DataGridTextColumn Header="Protocol" Binding="{Binding Protocol}" Width="98"/>
+                            <DataGridTextColumn Header="Local address" Binding="{Binding LocalAddress}" Width="*" MinWidth="80" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Local port" Binding="{Binding LocalPort}" Width="88" ElementStyle="{StaticResource PortCellText}"/>
+                            <DataGridTextColumn Header="Remote address" Binding="{Binding RemoteAddress}" Width="*" MinWidth="80" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Remote port" Binding="{Binding RemotePort, TargetNullValue=—}" Width="93" ElementStyle="{StaticResource PortCellText}"/>
+                            <DataGridTextColumn Header="State" Binding="{Binding State}" Width="103" ElementStyle="{StaticResource CellText}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+        </Grid>
+           </Grid>
+          </TabItem>
+          <TabItem Header="_IP Traffic">
+            <Grid Margin="0,8,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                    <Label Target="{Binding ElementName=IpSearchBox}" Content="Search _IP" Foreground="{StaticResource Muted}"/>
+                    <TextBox x:Name="IpSearchBox" Width="225" Padding="7,3" VerticalContentAlignment="Center"
+                             Background="{StaticResource Panel}" Foreground="{StaticResource Ink}"
+                             BorderBrush="{StaticResource Edge}" TextChanged="IpSearch_Changed"
+                             AutomationProperties.Name="Search remote IP"/>
+                    <ComboBox x:Name="IpScope" SelectedIndex="0" Margin="8,0,0,0" Width="145"
+                              SelectionChanged="IpScope_Changed" AutomationProperties.Name="Remote IP scope">
+                        <ComboBoxItem Content="All IPs"/>
+                        <ComboBoxItem Content="Public IPs"/>
+                        <ComboBoxItem Content="Local / other IPs"/>
+                    </ComboBox>
+                </DockPanel>
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                    <DataGrid x:Name="TrafficGrid" AutomationProperties.Name="Traffic by remote address">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Remote IP" Binding="{Binding Address}" Width="2*" MinWidth="135" ElementStyle="{StaticResource PortCellText}"/>
+                            <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="105"/>
+                            <DataGridTextColumn Header="Download (Mbps)" Binding="{Binding Download, StringFormat={}{0:0.000}}" Width="*" MinWidth="128" ElementStyle="{StaticResource PortCellText}"/>
+                            <DataGridTextColumn Header="Upload (Mbps)" Binding="{Binding Upload, StringFormat={}{0:0.000}}" Width="*" MinWidth="116" ElementStyle="{StaticResource PortCellText}"/>
+                            <DataGridTextColumn Header="Received since start" Binding="{Binding Received}" Width="*" MinWidth="136" ElementStyle="{StaticResource PortCellText}"/>
+                            <DataGridTextColumn Header="Sent since start" Binding="{Binding Sent}" Width="*" MinWidth="126" ElementStyle="{StaticResource PortCellText}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+                <TextBlock Grid.Row="2" x:Name="TrafficStatus" Text="Choose Enable IP traffic to start collecting per-IP totals."
+                           Margin="0,7,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12"/>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Usage _History">
+            <Grid Margin="0,10,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,9">
+                    <TextBlock x:Name="HistoryStatus" DockPanel.Dock="Right" Text="Reading usage history…"
+                               Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock Text="PC data usage" FontSize="18" FontWeight="SemiBold"/>
+                </DockPanel>
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                    <DataGrid x:Name="UsageGrid" AutomationProperties.Name="Data usage by period">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Period" Binding="{Binding Period}" Width="*" MinWidth="118"/>
+                            <DataGridTextColumn Header="Dates" Binding="{Binding Dates}" Width="2*" MinWidth="218"
+                                                ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Download" Binding="{Binding Download}" Width="*" MinWidth="110"
+                                                ElementStyle="{StaticResource PortCellText}"/>
+                            <DataGridTextColumn Header="Upload" Binding="{Binding Upload}" Width="*" MinWidth="110"
+                                                ElementStyle="{StaticResource PortCellText}"/>
+                            <DataGridTextColumn Header="Total" Binding="{Binding Total}" Width="*" MinWidth="110"
+                                                ElementStyle="{StaticResource PortCellText}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+                <TextBlock Grid.Row="2" Text="Totals include LAN traffic on monitored adapters. Dates use this PC’s time zone."
+                           TextWrapping="Wrap" Margin="0,7,0,0" Foreground="{StaticResource Muted}" FontSize="12"/>
+            </Grid>
+          </TabItem>
+          <TabItem x:Name="WebsiteBlockingTab" Header="_Website Blocking">
+            <Grid Margin="0,10,0,0" Loaded="WebsiteTab_Loaded">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                    <TextBlock Text="Adult Filter uses Cloudflare Families to block known adult sites and malware."
+                               TextWrapping="Wrap"/>
+                </Border>
+                <TabControl x:Name="WebsiteViews" Grid.Row="1" Background="Transparent">
+                  <TabItem Header="_Rules">
+                    <Grid Margin="0,8,0,0">
+                      <Grid.RowDefinitions>
+                          <RowDefinition Height="Auto"/>
+                          <RowDefinition Height="*"/>
+                      </Grid.RowDefinitions>
+                        <WrapPanel x:Name="WebsiteControls" Margin="0,0,0,8" VerticalAlignment="Center">
+                            <Label Target="{Binding ElementName=WebsiteInput}" Content="_Domain"/>
+                            <TextBox x:Name="WebsiteInput" Width="238" Margin="0,0,8,0" Padding="7,3"
+                                     VerticalContentAlignment="Center" ToolTip="Enter a domain, for example example.com"/>
+                            <CheckBox x:Name="WebsiteSubdomains" Content="Include subdomains" IsChecked="True"
+                                      VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button x:Name="WebsiteBlockButton" Content="_Block website" Click="WebsiteBlock_Click" Margin="0,0,6,0"/>
+                            <Button x:Name="WebsiteAllowButton" Content="_Allow website" Click="WebsiteAllow_Click" Margin="0,0,6,0"/>
+                            <Button x:Name="WebsiteRemoveButton" Content="_Remove selected" Click="WebsiteRemove_Click" Margin="0,0,6,0"/>
+                            <Button Content="Rese_t filters" Click="WebsiteReset_Click" Margin="0,0,6,0"/>
+                            <Button x:Name="WebsiteDnsButton" Visibility="Collapsed" Click="WebsiteDns_Click"/>
+                        </WrapPanel>
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                            <DataGrid x:Name="WebsiteRulesGrid" AutomationProperties.Name="Blocked and allowed websites">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Website" Binding="{Binding Domain}" Width="2*" ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="Rule" Binding="{Binding Action}" Width="*" MinWidth="95"/>
+                                    <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="*" MinWidth="155"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+                    </Grid>
+                  </TabItem>
+                  <TabItem x:Name="AdultFilterBlocksTab" Header="Adult Filter _blocks">
+                    <Grid Margin="0,8,0,0" Loaded="WebsiteActivity_Loaded">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                            <DataGrid x:Name="AdultFilterBlocksGrid" AutomationProperties.Name="Domains blocked by Adult Filter">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Last blocked" Width="170"
+                                                        Binding="{Binding LocalTime, StringFormat={}{0:dd MMM HH:mm:ss}}"/>
+                                    <DataGridTextColumn Header="Domain" Width="*" MinWidth="240" Binding="{Binding Domain}"
+                                                        ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="Block requests" Width="130" Binding="{Binding Requests}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+                        <TextBlock x:Name="AdultFilterBlocksStatus" Grid.Row="1" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Foreground="{StaticResource Muted}" FontSize="12"
+                                   Text="Reading Adult Filter blocks…"/>
+                    </Grid>
+                  </TabItem>
+                  <TabItem Header="_Activity">
+                    <Grid Margin="0,8,0,0" Loaded="WebsiteActivity_Loaded">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,8">
+                            <CheckBox x:Name="WebsiteBlockedOnly" DockPanel.Dock="Right" Content="Blocked only"
+                                      VerticalAlignment="Center" Margin="12,0,0,0"
+                                      Checked="WebsiteBlockedOnly_Changed" Unchecked="WebsiteBlockedOnly_Changed"/>
+                            <TextBlock Text="Recent DNS requests on this PC" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                        </DockPanel>
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                            <DataGrid x:Name="WebsiteActivityGrid" AutomationProperties.Name="Website DNS requests and filtering outcomes">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Last requested" Width="170"
+                                                        Binding="{Binding LocalTime, StringFormat={}{0:dd MMM HH:mm:ss}}"/>
+                                    <DataGridTextColumn Header="Domain" Width="2*" MinWidth="180" Binding="{Binding Domain}"
+                                                        ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="Result" Width="*" MinWidth="202" Binding="{Binding Outcome}"
+                                                        ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="Requests" Width="95" Binding="{Binding Requests}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+                        <TextBlock x:Name="WebsiteActivityStatus" Grid.Row="2" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Foreground="{StaticResource Muted}" FontSize="12"
+                                   Text="Turn on Adult Filter to record domain requests."/>
+                    </Grid>
+                  </TabItem>
+                </TabControl>
+                <TextBlock x:Name="WebsiteStatus" Grid.Row="2" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Foreground="{StaticResource Muted}" FontSize="12" AutomationProperties.LiveSetting="Polite"
+                           Text="Applies to apps using Windows DNS. VPNs and browsers with their own Secure DNS can bypass it."/>
+            </Grid>
+          </TabItem>
+          <TabItem Header="_About">
+            <Border Style="{StaticResource Card}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    MinWidth="335" Padding="21,17" Margin="0,10,0,0">
+                <StackPanel>
+                    <TextBlock Text="{x:Static core:MonitorProduct.Name}" FontSize="24" FontWeight="SemiBold"/>
+                    <TextBlock Text="Windows network monitor" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
+                    <Border Height="1" Background="{StaticResource Edge}" Margin="0,14,0,13"/>
+                    <TextBlock Text="Developed by" Foreground="{StaticResource Muted}"/>
+                    <TextBlock Text="CloudCoreSoft" FontSize="18" FontWeight="SemiBold" Margin="0,2,0,4"/>
+                    <TextBlock>
+                        <Hyperlink x:Name="DeveloperLink" NavigateUri="https://cloudcoresoft.com"
+                                   RequestNavigate="DeveloperLink_RequestNavigate"
+                                   Foreground="{StaticResource Accent}">cloudcoresoft.com</Hyperlink>
+                    </TextBlock>
+                    <TextBlock x:Name="AboutStatus" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+          </TabItem>
+        </TabControl>
+
+        <DockPanel Grid.Row="4" Margin="0,9,0,0">
+            <TextBlock x:Name="TaskbarStatus" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="12"
+                       Margin="12,0,0,0"/>
+            <TextBlock x:Name="StatusText" Text="Reading Windows network tables…"
+                       Foreground="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+    </Grid>
+</Window>
