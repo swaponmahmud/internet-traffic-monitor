@@ -4,20 +4,63 @@
         xmlns:core="clr-namespace:InternetTrafficMonitor.Core;assembly=InternetTrafficMonitor.Core"
         Title="{x:Static core:MonitorProduct.Name}" Width="1200" Height="785" MinWidth="960" MinHeight="625"
         Icon="pack://application:,,,/InternetTrafficMonitor;component/Assets/InternetTrafficMonitor.ico"
-        WindowStartupLocation="CenterScreen" Background="#F5F7FA" Foreground="#182435"
+        WindowStartupLocation="CenterScreen" Background="#F5F8FC" Foreground="#192A3D"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
     <Window.Resources>
         <SolidColorBrush x:Key="Panel" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="Edge" Color="#D3DCE6"/>
-        <SolidColorBrush x:Key="Ink" Color="#182435"/>
-        <SolidColorBrush x:Key="Muted" Color="#4F6074"/>
-        <SolidColorBrush x:Key="Accent" Color="#176B64"/>
+        <SolidColorBrush x:Key="Edge" Color="#D5E1EB"/>
+        <SolidColorBrush x:Key="Ink" Color="#192A3D"/>
+        <SolidColorBrush x:Key="Muted" Color="#4D6175"/>
+        <SolidColorBrush x:Key="Accent" Color="#116C64"/>
+        <SolidColorBrush x:Key="GlassEdge" Color="#95FFFFFF"/>
+        <SolidColorBrush x:Key="GlassSurface" Color="#95FFFFFF"/>
+        <SolidColorBrush x:Key="GlassMenuTint" Color="#60FFFFFF"/>
+        <SolidColorBrush x:Key="SelectedSurface" Color="#DBF1ED"/>
+        <SolidColorBrush x:Key="DownloadTint" Color="#E0F3EE"/>
+        <SolidColorBrush x:Key="UploadTint" Color="#E3EDFD"/>
+        <SolidColorBrush x:Key="UploadInk" Color="#2C5897"/>
+        <LinearGradientBrush x:Key="BackdropTint" StartPoint="0,0" EndPoint="1,0.95">
+            <GradientStop Color="#A1D8EEE9" Offset="0"/>
+            <GradientStop Color="#69F4FBFF" Offset="0.52"/>
+            <GradientStop Color="#A6DDE9F9" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SpeedSurface" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#F5FFFFFF" Offset="0"/>
+            <GradientStop Color="#A8F7FBFF" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="TotalSurface" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFF6FFFD" Offset="0"/>
+            <GradientStop Color="#CDE0F5EF" Offset="1"/>
+        </LinearGradientBrush>
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource Panel}"/>
             <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Padding" Value="16,11"/>
+        </Style>
+        <Style x:Key="SpeedCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Background" Value="{StaticResource SpeedSurface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource GlassEdge}"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="15,10,15,12"/>
+        </Style>
+        <Style x:Key="RateLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="RateValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+            <Setter Property="FontSize" Value="31"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        </Style>
+        <Style x:Key="RateIconSurface" TargetType="Border">
+            <Setter Property="Width" Value="33"/>
+            <Setter Property="Height" Value="33"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
         </Style>
         <Style TargetType="Button">
             <Setter Property="Background" Value="{StaticResource Panel}"/>
@@ -31,7 +74,7 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Surface" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -45,7 +88,124 @@
                                 <Setter TargetName="Surface" Property="Opacity" Value="0.75"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Surface" Property="Opacity" Value="0.43"/>
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.65"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabControl">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <DockPanel KeyboardNavigation.TabNavigation="Local">
+                            <Border DockPanel.Dock="Top" CornerRadius="11" Padding="4"
+                                    Background="{StaticResource GlassSurface}" BorderBrush="{StaticResource GlassEdge}" BorderThickness="1">
+                                <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="1"
+                                          KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                            </Border>
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                              KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local"/>
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabSurface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter x:Name="TabLabel" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"
+                                              TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="13"
+                                              TextElement.FontWeight="SemiBold"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background" Value="#E6FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabLabel" Property="TextElement.Foreground" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="TabSurface" Property="Background" Value="{StaticResource SelectedSurface}"/>
+                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="#ABCFC8"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="MenuItem" Background="Transparent" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="MenuItem" Property="Background" Value="{StaticResource SelectedSurface}"/>
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="MenuItem" Property="Background" Value="#CBE9E4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="MinHeight" Value="31"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="MenuButton" Focusable="False" IsTabStop="False" ClickMode="Press"
+                                          BorderBrush="{StaticResource Edge}"
+                                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="MenuButtonSurface" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                                CornerRadius="7" Background="{StaticResource Panel}">
+                                            <Path Data="M 0,0 L 4,4 L 8,0" Stroke="{StaticResource Muted}" StrokeThickness="1.5"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="MenuButtonSurface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0,24,0"/>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" Focusable="False"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}" Opened="GlassMenu_Opened">
+                                <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1"
+                                        Padding="3" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="MenuButton" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="MenuButton" Property="Opacity" Value="0.65"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -82,7 +242,7 @@
             <Setter Property="RowHeight" Value="31"/>
         </Style>
         <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#ECF1F6"/>
+            <Setter Property="Background" Value="#F2F7FA"/>
             <Setter Property="Foreground" Value="{StaticResource Muted}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -124,7 +284,8 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="24">
+    <Border Background="{StaticResource BackdropTint}" Padding="20,16,20,13">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -133,7 +294,9 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Grid x:Name="DashboardToolbar" Margin="0,0,0,10">
+        <Border Margin="0,0,0,10" Padding="8" CornerRadius="12" Background="{StaticResource GlassSurface}"
+                BorderBrush="{StaticResource GlassEdge}" BorderThickness="1">
+        <Grid x:Name="DashboardToolbar">
           <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto"/>
               <ColumnDefinition Width="*"/>
@@ -158,26 +321,47 @@
             <Button x:Name="RefreshButton" Click="Refresh_Click" Content="_Refresh"/>
           </StackPanel>
         </Grid>
+        </Border>
 
         <UniformGrid x:Name="TrafficCards" Grid.Row="1" Margin="0,0,0,12" Columns="3">
-            <Border Style="{StaticResource Card}" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="Download" Foreground="{StaticResource Muted}"/>
-                    <TextBlock x:Name="DownloadRate" Text="—" FontSize="25" FontWeight="SemiBold"/>
-                </StackPanel>
+            <Border Style="{StaticResource SpeedCard}" Margin="0,0,9,0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Style="{StaticResource RateIconSurface}" Background="{StaticResource DownloadTint}">
+                        <Path Data="M 6,0 V 12 M 0,6 L 6,12 L 12,6" Stroke="{StaticResource Accent}"
+                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Download" Style="{StaticResource RateLabel}"/>
+                        <TextBlock x:Name="DownloadRate" Text="—" Style="{StaticResource RateValue}"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="Upload" Foreground="{StaticResource Muted}"/>
-                    <TextBlock x:Name="UploadRate" Text="—" FontSize="25" FontWeight="SemiBold"/>
-                </StackPanel>
+            <Border Style="{StaticResource SpeedCard}" Margin="0,0,9,0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Style="{StaticResource RateIconSurface}" Background="{StaticResource UploadTint}">
+                        <Path Data="M 6,12 V 0 M 0,6 L 6,0 L 12,6" Stroke="{StaticResource UploadInk}"
+                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Upload" Style="{StaticResource RateLabel}"/>
+                        <TextBlock x:Name="UploadRate" Text="—" Style="{StaticResource RateValue}"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="Total speed" Foreground="{StaticResource Muted}"/>
-                    <TextBlock x:Name="TotalRate" Text="—" FontSize="25" FontWeight="SemiBold"
-                               Foreground="{StaticResource Accent}"/>
-                </StackPanel>
+            <Border Style="{StaticResource SpeedCard}" Background="{StaticResource TotalSurface}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Style="{StaticResource RateIconSurface}" Background="{StaticResource DownloadTint}">
+                        <Path Data="M 0,8 H 3 L 6,1 L 9,13 L 12,6 H 15" Stroke="{StaticResource Accent}"
+                              StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Total speed" Style="{StaticResource RateLabel}"/>
+                        <TextBlock x:Name="TotalRate" Text="—" Style="{StaticResource RateValue}" Foreground="{StaticResource Accent}"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
         </UniformGrid>
 
@@ -610,4 +794,5 @@
                        AutomationProperties.LiveSetting="Polite"/>
         </DockPanel>
     </Grid>
+    </Border>
 </Window>

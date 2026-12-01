@@ -5,6 +5,9 @@ using System.Net.NetworkInformation;
 using System.Security.Principal;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Navigation;
 using System.Windows.Threading;
 using Microsoft.Data.Sqlite;
@@ -90,6 +93,20 @@ public partial class MainWindow : Window
     }
 
     internal Task StartInTrayAsync() => StartMonitoringAsync(null, null, startInTray: true);
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (WindowBackdrop.TryApply(PresentationSource.FromVisual(this) as HwndSource, WindowBackdrop.Material.Mica))
+            Background = Brushes.Transparent;
+    }
+
+    private void GlassMenu_Opened(object? sender, EventArgs e)
+    {
+        if (sender is Popup { Child: Border surface } &&
+            WindowBackdrop.TryApply(PresentationSource.FromVisual(surface) as HwndSource, WindowBackdrop.Material.Acrylic))
+            surface.Background = (Brush)FindResource("GlassMenuTint");
+    }
 
     private async Task StartMonitoringAsync(Func<TaskbarSlot?>? findTaskbarSlot,
         Func<Task<CaptureServiceReport>>? readCaptureService, bool startInTray)

@@ -1,17 +1,17 @@
 <Project Sdk="WixToolset.Sdk/6.0.2">
   <PropertyGroup>
     <InstallerPlatform>x64</InstallerPlatform>
-    <OutputName Condition="'$(StoreRelease)' != 'true'">InternetTrafficMonitor-Offline-1.1.3-x64</OutputName>
-    <OutputName Condition="'$(SlimMsi)' == 'true'">InternetTrafficMonitor-Slim-1.1.3-x64</OutputName>
-    <OutputName Condition="'$(StoreRelease)' == 'true'">InternetTrafficMonitor-Store-1.1.3-x64</OutputName>
+    <OutputName Condition="'$(StoreRelease)' != 'true'">InternetTrafficMonitor-Offline-1.1.4-x64</OutputName>
+    <OutputName Condition="'$(SlimMsi)' == 'true'">InternetTrafficMonitor-Slim-1.1.4-x64</OutputName>
+    <OutputName Condition="'$(StoreRelease)' == 'true'">InternetTrafficMonitor-Store-1.1.4-x64</OutputName>
     <OutputType>Package</OutputType>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <SlimMsi Condition="'$(SlimMsi)' == ''">false</SlimMsi>
     <DefineConstants>$(DefineConstants);SlimMsi=$(SlimMsi)</DefineConstants>
     <InstallerSource Condition="'$(InstallerSource)' == ''">Product.wxs</InstallerSource>
-    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == '' and '$(StoreRelease)' == 'true'">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.3\store-app</AppPayloadDirectory>
-    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.3\app</AppPayloadDirectory>
-    <CapturePayloadDirectory Condition="'$(CapturePayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.3\service</CapturePayloadDirectory>
+    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == '' and '$(StoreRelease)' == 'true'">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.4\store-app</AppPayloadDirectory>
+    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.4\app</AppPayloadDirectory>
+    <CapturePayloadDirectory Condition="'$(CapturePayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.4\service</CapturePayloadDirectory>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(InstallerSource)" />
