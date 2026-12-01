@@ -1,6 +1,6 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
-  <Package Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft" Version="1.1.2"
+  <Package Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft" Version="1.1.3"
            UpgradeCode="97495E1A-0C7F-4650-8C17-C195666B51F9" Scope="perMachine" Compressed="yes">
     <SummaryInformation Description="Internet Traffic Monitor x64 installer"/>
     <Icon Id="MonitorIcon.exe" SourceFile="!(bindpath.Brand)InternetTrafficMonitor.ico"/>
@@ -67,6 +67,10 @@
                     Description="Open Internet Traffic Monitor" WorkingDirectory="MonitorProgramFolder"
                     Advertise="yes" Icon="MonitorIcon.exe" IconIndex="0"/>
         </File>
+      </Component>
+      <Component Id="DesktopStartup" Guid="*" Bitness="always64">
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Internet Traffic Monitor"
+                       Value="&quot;[#MonitorExecutable]&quot; --startup" Type="string" KeyPath="yes"/>
       </Component>
     </ComponentGroup>
     <ComponentGroup Id="CaptureFiles" Directory="CaptureFolder">

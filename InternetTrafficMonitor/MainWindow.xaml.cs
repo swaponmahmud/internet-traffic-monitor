@@ -48,51 +48,7 @@ public partial class MainWindow : Window
         _ready = true;
         if (openTraffic)
             Views.SelectedIndex = 1;
-        Loaded += async (_, _) =>
-        {
-            if (_started)
-                return;
-
-            _started = true;
-            InitializeExtendedTools();
-            try
-            {
-                _taskbar = new TaskbarMeter(ShowDashboard, ExitMonitor, findTaskbarSlot);
-                TaskbarStatus.Text = _taskbar.PlacementStatus;
-#if !MICROSOFT_STORE
-                _taskbar.PlacementChanged += status => TaskbarStatus.Text = status;
-#endif
-            }
-            catch (Exception exception) when (exception is InvalidOperationException
-                                                 or System.Runtime.InteropServices.ExternalException)
-            {
-                TaskbarStatus.Text = "Taskbar meter unavailable";
-                TaskbarStatus.ToolTip = exception.Message;
-            }
-
-            _readCaptureService = readCaptureService;
-            if (_readCaptureService is null && CaptureServiceClient.IsInstalled())
-                _readCaptureService = CaptureServiceClient.ReadAsync;
-            if (_readCaptureService is not null)
-            {
-                EnableTrafficButton.Visibility = Visibility.Collapsed;
-                TrafficStatus.Text = "Connecting to the Windows capture service…";
-            }
-            else
-            {
-                using var identity = WindowsIdentity.GetCurrent();
-                if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
-                {
-                    EnableTrafficButton.Visibility = Visibility.Collapsed;
-                    _ipMonitor = new EtwTrafficMonitor();
-                }
-            }
-
-            await UpdateTrafficAsync();
-            await RefreshAsync(includeRules: true);
-            if (!_closed)
-                _timer.Start();
-        };
+        Loaded += async (_, _) => await StartMonitoringAsync(findTaskbarSlot, readCaptureService, startInTray: false);
         _timer.Tick += async (_, _) =>
         {
             await UpdateTrafficAsync();
@@ -133,8 +89,61 @@ public partial class MainWindow : Window
         };
     }
 
-    private void ShowDashboard()
+    internal Task StartInTrayAsync() => StartMonitoringAsync(null, null, startInTray: true);
+
+    private async Task StartMonitoringAsync(Func<TaskbarSlot?>? findTaskbarSlot,
+        Func<Task<CaptureServiceReport>>? readCaptureService, bool startInTray)
     {
+        if (_started)
+            return;
+
+        _started = true;
+        InitializeExtendedTools();
+        try
+        {
+            _taskbar = new TaskbarMeter(ShowDashboard, ExitMonitor, findTaskbarSlot);
+            TaskbarStatus.Text = _taskbar.PlacementStatus;
+#if !MICROSOFT_STORE
+            _taskbar.PlacementChanged += status => TaskbarStatus.Text = status;
+#endif
+        }
+        catch (Exception exception) when (exception is InvalidOperationException
+                                             or System.Runtime.InteropServices.ExternalException)
+        {
+            TaskbarStatus.Text = "Taskbar meter unavailable";
+            TaskbarStatus.ToolTip = exception.Message;
+            if (startInTray)
+                Show();
+        }
+
+        _readCaptureService = readCaptureService;
+        if (_readCaptureService is null && CaptureServiceClient.IsInstalled())
+            _readCaptureService = CaptureServiceClient.ReadAsync;
+        if (_readCaptureService is not null)
+        {
+            EnableTrafficButton.Visibility = Visibility.Collapsed;
+            TrafficStatus.Text = "Connecting to the Windows capture service…";
+        }
+        else
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+            {
+                EnableTrafficButton.Visibility = Visibility.Collapsed;
+                _ipMonitor = new EtwTrafficMonitor();
+            }
+        }
+
+        await UpdateTrafficAsync();
+        await RefreshAsync(includeRules: true);
+        if (!_closed)
+            _timer.Start();
+    }
+
+    internal void ShowDashboard()
+    {
+        if (_closed)
+            return;
         if (!IsVisible)
             Show();
         WindowState = _restoreState;

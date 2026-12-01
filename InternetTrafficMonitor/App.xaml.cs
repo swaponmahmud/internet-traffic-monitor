@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Globalization;
+using System.Security.Principal;
 using InternetTrafficMonitor.Core;
 
 namespace InternetTrafficMonitor;
@@ -7,8 +8,10 @@ namespace InternetTrafficMonitor;
 public partial class App : Application
 {
     internal const int FirewallExitBase = 20;
+    private EventWaitHandle? _activationEvent;
+    private RegisteredWaitHandle? _activationWait;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         if (e.Args is ["--bandwidth-limit", var executable, var rate])
@@ -53,12 +56,45 @@ public partial class App : Application
         }
 
         bool openTraffic = e.Args is ["--ip-traffic"];
-        if (e.Args.Length > 0 && !openTraffic)
+        bool startInTray = e.Args is ["--startup"];
+        if (e.Args.Length > 0 && !openTraffic && !startInTray)
         {
             Shutdown(1);
             return;
         }
 
-        new MainWindow(openTraffic).Show();
+        // The elevated capture fallback can replace an unelevated dashboard.
+        if (!openTraffic)
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            string name = $@"Local\CloudCoreSoft.InternetTrafficMonitor.{identity.User!.Value}";
+            _activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool createdNew);
+            if (!createdNew)
+            {
+                if (!startInTray)
+                    _activationEvent.Set();
+                Shutdown();
+                return;
+            }
+        }
+
+        var window = new MainWindow(openTraffic);
+        MainWindow = window;
+        if (_activationEvent is not null)
+        {
+            _activationWait = ThreadPool.RegisterWaitForSingleObject(_activationEvent,
+                (_, _) => Dispatcher.InvokeAsync(window.ShowDashboard), null, Timeout.Infinite, executeOnlyOnce: false);
+        }
+        if (startInTray)
+            await window.StartInTrayAsync();
+        else
+            window.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _activationWait?.Unregister(null);
+        _activationEvent?.Dispose();
+        base.OnExit(e);
     }
 }
