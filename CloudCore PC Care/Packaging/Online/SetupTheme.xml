@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Theme xmlns="http://wixtoolset.org/schemas/v4/thmutil">
+  <Font Id="0" Height="-14" Weight="400" Foreground="windowtext" Background="window">Segoe UI</Font>
+  <Font Id="1" Height="-24" Weight="600" Foreground="windowtext" Background="window">Segoe UI</Font>
+  <Window Width="520" Height="268" HexStyle="100a0000" FontId="0" Caption="#(loc.Caption)">
+    <ImageControl X="20" Y="17" Width="48" Height="48" ImageFile="logo.png" Visible="yes" />
+    <Label X="79" Y="17" Width="-20" Height="48" FontId="1" Visible="yes" DisablePrefix="yes">#(loc.Title)</Label>
+
+    <Page Name="Loading">
+      <Label X="20" Y="82" Width="-20" Height="44" FontId="0">Checking this PC for Microsoft .NET Desktop Runtime 10 (x64)…</Label>
+    </Page>
+
+    <Page Name="Help">
+      <Label X="20" Y="82" Width="-20" Height="24" FontId="0" DisablePrefix="yes">#(loc.HelpHeader)</Label>
+      <Label X="20" Y="112" Width="-20" Height="100" FontId="0" DisablePrefix="yes">#(loc.HelpText)</Label>
+      <Button Name="HelpCloseButton" X="-20" Y="-18" Width="82" Height="32" FontId="0" TabStop="yes">
+        <Text>Close</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+
+    <Page Name="Install">
+      <Label Name="RuntimeRequirement" X="20" Y="82" Width="-20" Height="97" FontId="0" DisablePrefix="yes">
+        <Text>Microsoft .NET Desktop Runtime 10 (x64) is required. Setup will download it from Microsoft, verify the download, and install it before installing CloudCore PC Care.</Text>
+        <Text Condition="DesktopRuntimeVersion &gt;= RequiredDesktopRuntimeVersion">A compatible Microsoft .NET Desktop Runtime 10 (x64) is ready. Setup will install CloudCore PC Care directly.</Text>
+      </Label>
+      <Button Name="InstallButton" X="-112" Y="-18" Width="230" Height="32" FontId="0" TabStop="yes"
+              ElevationShieldCondition="NOT WixBundleElevated">
+        <Text>Download runtime and install</Text>
+        <Text Condition="DesktopRuntimeVersion &gt;= RequiredDesktopRuntimeVersion">Install</Text>
+      </Button>
+      <Button Name="InstallCancelButton" X="-20" Y="-18" Width="82" Height="32" FontId="0" TabStop="yes">
+        <Text>Cancel</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+
+    <Page Name="Progress">
+      <Label X="20" Y="82" Width="-20" Height="24" FontId="0">Setup is in progress…</Label>
+      <Label Name="OverallProgressPackageText" X="20" Y="112" Width="-20" Height="28" FontId="0" DisablePrefix="yes" />
+      <Progressbar Name="OverallCalculatedProgressbar" X="20" Y="148" Width="-20" Height="18" />
+      <Button Name="ProgressCancelButton" X="-20" Y="-18" Width="82" Height="32" FontId="0" TabStop="yes">Cancel</Button>
+    </Page>
+
+    <Page Name="Modify">
+      <Label X="20" Y="82" Width="-20" Height="48" FontId="0">Choose an action for the installed app.</Label>
+      <Button Name="RepairButton" X="-214" Y="-18" Width="92" Height="32" FontId="0" TabStop="yes"
+              HideWhenDisabled="yes" ElevationShieldCondition="NOT WixBundleElevated">Repair</Button>
+      <Button Name="UninstallButton" X="-112" Y="-18" Width="82" Height="32" FontId="0" TabStop="yes"
+              ElevationShieldCondition="NOT WixBundleElevated">Uninstall</Button>
+      <Button Name="ModifyCancelButton" X="-20" Y="-18" Width="82" Height="32" FontId="0" TabStop="yes">
+        <Text>Close</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+
+    <Page Name="Success">
+      <Label X="20" Y="82" Width="-20" Height="46" FontId="0">Setup completed successfully.</Label>
+      <Label X="20" Y="158" Width="-20" Height="38" FontId="0"
+             VisibleCondition="WixStdBARestartRequired">Windows needs to restart to finish setup.</Label>
+      <Button Name="LaunchButton" X="-112" Y="-18" Width="104" Height="32" FontId="0"
+              TabStop="yes" HideWhenDisabled="yes">Open app</Button>
+      <Button Name="SuccessRestartButton" X="-112" Y="-18" Width="104" Height="32" FontId="0"
+              TabStop="yes" HideWhenDisabled="yes">Restart</Button>
+      <Button Name="SuccessCloseButton" X="-20" Y="-18" Width="82" Height="32" FontId="0" TabStop="yes">
+        <Text>Close</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+
+    <Page Name="Failure">
+      <Label X="20" Y="76" Width="-20" Height="52" FontId="0">Setup could not finish. If the runtime download failed, check your internet connection. Close and reopen Setup to retry.</Label>
+      <Hypertext Name="FailureMessageText" X="20" Y="133" Width="-20" Height="50" FontId="0"
+                 HideWhenDisabled="yes" TabStop="yes" />
+      <Hypertext Name="FailureLogFileLink" X="20" Y="187" Width="-20" Height="23" FontId="0"
+                 HideWhenDisabled="yes" TabStop="yes">View the &lt;a&gt;setup log&lt;/a&gt;</Hypertext>
+      <Button Name="FailureRestartButton" X="-112" Y="-18" Width="104" Height="32" FontId="0"
+              TabStop="yes" HideWhenDisabled="yes">Restart</Button>
+      <Button Name="FailureCloseButton" X="-20" Y="-18" Width="82" Height="32" FontId="0" TabStop="yes">
+        <Text>Close</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+  </Window>
+</Theme>

@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <PcCarePublisher>CloudCoreSoft</PcCarePublisher>
+    <PcCareProduct>CloudCore PC Care</PcCareProduct>
+    <PcCareWebsite>https://cloudcoresoft.com/</PcCareWebsite>
+    <PcCareVersion>1.4.2</PcCareVersion>
+    <PcCareMinimumRuntime>10.0.0</PcCareMinimumRuntime>
+    <PcCareIconFile>$(MSBuildThisFileDirectory)Assets\CloudCorePcCare.ico</PcCareIconFile>
+  </PropertyGroup>
+</Project>

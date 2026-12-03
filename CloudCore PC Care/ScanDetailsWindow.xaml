@@ -1,0 +1,82 @@
+<Window x:Class="CloudCorePcCare.ScanDetailsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="815" Height="490" MinWidth="560" MinHeight="320"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource {x:Type Window}}"
+        Closing="WindowClosing">
+    <DockPanel Margin="20">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock x:Name="DetailTitle" Style="{StaticResource SectionTitle}" />
+            <TextBlock x:Name="DetailStatus" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,0" />
+            <TextBlock x:Name="DetailNote" Style="{StaticResource Muted}" Margin="0,5,0,0" />
+            <TextBlock x:Name="RegistryActionStatus" Style="{StaticResource Muted}" Margin="0,6,0,0"
+                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="SoftwareActionStatus" Style="{StaticResource Muted}" Margin="0,6,0,0"
+                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+            <Border x:Name="SoftwareProgressPanel" Background="#E8F4F1" BorderBrush="#CCE6DF" BorderThickness="1"
+                    CornerRadius="8" Padding="12,9" Margin="0,10,0,0" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="SoftwareCurrentItem" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SoftwareProgressDetail" Style="{StaticResource Muted}" Margin="0,2,0,0"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <ProgressBar x:Name="SoftwareProgressBar" Height="7" Margin="0,8,0,0" Minimum="0" Maximum="100"
+                                 AutomationProperties.Name="Current software update progress" Foreground="{StaticResource AccentBrush}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <Button x:Name="OpenSettingsButton" DockPanel.Dock="Left" Click="OpenSettings" Visibility="Collapsed" />
+            <Button x:Name="DeleteRegistryButton" DockPanel.Dock="Left" Content="_Delete selected"
+                    Click="DeleteRegistryEntries" Style="{StaticResource PrimaryButton}" Visibility="Collapsed" IsEnabled="False" />
+            <Button x:Name="OpenBackupButton" DockPanel.Dock="Left" Content="Open _backup folder"
+                    Click="OpenBackupFolder" Visibility="Collapsed" Margin="8,0,0,0" />
+            <Button x:Name="OpenRegistryAdminButton" DockPanel.Dock="Left" Content="Review as _administrator"
+                    Click="ReviewRegistryAsAdministrator" Visibility="Collapsed" Margin="8,0,0,0" />
+            <Button x:Name="UpdateSoftwareButton" DockPanel.Dock="Left" Content="_Update selected"
+                    Click="UpdateSelectedSoftware" Visibility="Collapsed" IsEnabled="False" Margin="0,0,8,0" />
+            <Button x:Name="UpdateAllSoftwareButton" DockPanel.Dock="Left" Content="Update _all"
+                    Click="UpdateAllSoftware" Style="{StaticResource PrimaryButton}" Visibility="Collapsed" IsEnabled="False" />
+            <Button x:Name="StopUpdatesButton" DockPanel.Dock="Left" Content="_Stop after current"
+                    Click="StopSoftwareUpdates" Visibility="Collapsed" Margin="8,0,0,0" />
+            <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="_Close" IsCancel="True" />
+        </DockPanel>
+        <DataGrid x:Name="DetailsGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                  EnableRowVirtualization="True" RowHeaderWidth="0" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  Background="White" BorderBrush="{StaticResource LineBrush}" AutomationProperties.Name="Check details">
+            <DataGrid.Resources>
+                <Style x:Key="DetailCell" TargetType="TextBlock">
+                    <Setter Property="TextWrapping" Value="Wrap" />
+                    <Setter Property="Padding" Value="5,3" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                </Style>
+            </DataGrid.Resources>
+            <DataGrid.Columns>
+                <DataGridTemplateColumn x:Name="RegistrySelectionColumn" Header="Delete" Width="53" Visibility="Collapsed">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEnabled="{Binding CanDelete}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding Name}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn x:Name="SoftwareSelectionColumn" Header="Update" Width="59" Visibility="Collapsed">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEnabled="{Binding CanUpdate}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding Name}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="2*"
+                                    ElementStyle="{StaticResource DetailCell}" />
+                <DataGridTextColumn Header="Finding" Binding="{Binding Detail}" Width="3*"
+                                    ElementStyle="{StaticResource DetailCell}" />
+                <DataGridTextColumn x:Name="SoftwareStatusColumn" Header="Status" Binding="{Binding QueueStatus}"
+                                    Visibility="Collapsed" Width="1.6*" MinWidth="110"
+                                    ElementStyle="{StaticResource DetailCell}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,36 @@
+<Window x:Class="CloudCorePcCare.ReviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Review scanned files" Width="940" Height="560" MinWidth="620" MinHeight="350"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource {x:Type Window}}">
+    <DockPanel Margin="20">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="ReviewHeading" Text="Review scanned files" Style="{StaticResource SectionTitle}" />
+            <CheckBox x:Name="OnlySelected" Content="Show selected categories only" Margin="0,10,0,10"
+                      Checked="FilterChanged" Unchecked="FilterChanged" />
+            <WrapPanel x:Name="SourceChoices" Margin="0,10,0,0" Visibility="Collapsed" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="CloseButton" Content="_Close" IsCancel="True" />
+            <Button x:Name="ContinueButton" Content="_Continue" Click="ConfirmSelection"
+                    Style="{StaticResource PrimaryButton}" Visibility="Collapsed" Margin="8,0,0,0" />
+        </StackPanel>
+        <DataGrid x:Name="FilesGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                  RowHeaderWidth="0" HeadersVisibility="Column" Background="White" GridLinesVisibility="Horizontal"
+                  BorderBrush="{StaticResource LineBrush}" AutomationProperties.Name="Scanned files">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="155" />
+                <DataGridTextColumn Header="File path" Binding="{Binding Path}" Width="3*" MinWidth="210">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                            <Setter Property="ToolTip" Value="{Binding Path}" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Size" Binding="{Binding Size}" SortMemberPath="Bytes" Width="90" />
+                <DataGridTextColumn Header="Modified (local)" Binding="{Binding Modified, StringFormat=g}" Width="142" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

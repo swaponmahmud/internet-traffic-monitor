@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Product.props" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <RollForward>LatestPatch</RollForward>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Product>$(PcCareProduct)</Product>
+    <Company>$(PcCarePublisher)</Company>
+    <Publisher>$(PcCarePublisher)</Publisher>
+    <Authors>$(PcCarePublisher)</Authors>
+    <Version>$(PcCareVersion)</Version>
+    <Description>Review Windows startup and reclaim disk space from temporary files and browser caches.</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>$(PcCareIconFile)</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Website" Value="$(PcCareWebsite)" />
+    <Resource Include="Assets\CloudCorePcCare.ico;Assets\CloudCorePcCare.png" />
+    <Compile Remove="Smoke\**\*.cs" />
+    <InternalsVisibleTo Include="CloudCorePcCare.Smoke" />
+  </ItemGroup>
+</Project>

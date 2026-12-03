@@ -1,0 +1,44 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Package Name="$(var.Product)" Manufacturer="$(var.Publisher)" Version="$(var.ReleaseVersion)"
+           UpgradeCode="BABA32B8-C39C-4979-A102-F703042DCD59" Scope="perMachine" Compressed="yes">
+    <SummaryInformation Description="$(var.Product) x64 installer" Manufacturer="$(var.Publisher)" />
+    <Icon Id="CloudCoreApp.exe" SourceFile="!(bindpath.App)CloudCorePcCare.exe" />
+    <Property Id="ARPPRODUCTICON" Value="CloudCoreApp.exe" />
+    <Property Id="ARPURLINFOABOUT" Value="$(var.Website)" />
+    <Property Id="ARPHELPLINK" Value="$(var.Website)" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of $(var.Product) is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <netfx:DotNetCompatibilityCheck Property="PCCAREDESKTOPRUNTIME" RuntimeType="desktop"
+                                    Platform="x64" Version="$(var.MinimumRuntime)" RollForward="latestPatch" />
+    <Launch Condition='Installed OR PCCAREDESKTOPRUNTIME = "0"'
+            Message="Microsoft .NET Desktop Runtime 10 (x64) is required. Run $(var.Product) Setup to download and install it." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="PublisherFolder" Name="$(var.Publisher)">
+        <Directory Id="AppFolder" Name="$(var.Product)" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="AppFeature" Title="$(var.Product)">
+      <ComponentGroupRef Id="AppFiles" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="AppFiles" Directory="AppFolder">
+      <Files Include="!(bindpath.App)CloudCorePcCare.dll" />
+      <Files Include="!(bindpath.App)CloudCorePcCare.deps.json" />
+      <Files Include="!(bindpath.App)CloudCorePcCare.runtimeconfig.json" />
+      <Component Id="AppExecutableComponent" Guid="*">
+        <File Id="AppExecutable" Name="CloudCorePcCare.exe" Source="!(bindpath.App)CloudCorePcCare.exe" KeyPath="yes">
+          <Shortcut Id="AppStartMenu" Directory="ProgramMenuFolder" Name="$(var.Product)"
+                    Description="Review cleanup and startup apps" WorkingDirectory="AppFolder"
+                    Advertise="yes" Icon="CloudCoreApp.exe" IconIndex="0" />
+        </File>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

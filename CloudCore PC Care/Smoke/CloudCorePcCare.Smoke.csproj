@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CloudCorePcCare.csproj" />
+    <Content Include="..\Assets\CloudCorePcCare.ico" Link="CloudCorePcCare.Brand.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

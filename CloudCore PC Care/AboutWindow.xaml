@@ -1,0 +1,28 @@
+<Window x:Class="CloudCorePcCare.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About CloudCore PC Care" Icon="Assets/CloudCorePcCare.ico"
+        Width="425" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" Style="{StaticResource {x:Type Window}}">
+    <DockPanel Margin="20">
+        <Button DockPanel.Dock="Bottom" Content="_Close" IsCancel="True" IsDefault="True" Margin="0,14,0,0" HorizontalAlignment="Right" />
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,11">
+                    <Image Source="Assets/CloudCorePcCare.png" Width="44" Height="44" Margin="0,0,12,0"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="ProductText" Style="{StaticResource SectionTitle}" />
+                        <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" Margin="0,3,0,0" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock x:Name="PublisherText" FontWeight="SemiBold" />
+                <TextBlock Margin="0,6,0,0">
+                    <Hyperlink x:Name="WebsiteLink" Foreground="{StaticResource AccentBrush}" RequestNavigate="OpenWebsite">
+                        <Run x:Name="WebsiteText" />
+                    </Hyperlink>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+    </DockPanel>
+</Window>
