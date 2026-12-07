@@ -7,7 +7,7 @@ CloudCore SIP Client is a SIP voice app from CloudCoreSoft for Android 8.0 and l
 1. Open the versioned APK under `artifacts/apk/` on your phone and install it.
 2. Tap the gear icon and select **SIP account**. Enter the SIP server and port, username or extension, and password. For example, if your provider uses UDP port 5080, enter your server as `sip.example.com:5080` and select **UDP**.
 3. Select **Connect** and allow microphone and notification access for voice calls and incoming call alerts.
-4. When **✓ Connected** appears with your registered extension, return to the dial pad and enter a number or SIP address. Select **Call** to dial. The call timer starts when the other party answers.
+4. When **✓ Connected** and the badge showing your registered extension appear, return to the dial pad and enter a number or SIP address. Select **Call** to dial. The call timer starts when the other party answers.
 
 Open the gear menu and select **Call alerts** to check Android's settings for incoming calls. Allow app notifications and enable pop-up alerts for the **Incoming SIP calls** category. On Android 14 and later, enable **Full-screen alerts** to open the incoming call screen when the phone is locked or the display is off. When the phone is unlocked, Android can show **Answer** and **Decline** in a heads-up notification.
 
@@ -30,6 +30,10 @@ The build emits the signed APK under `artifacts/apk/`. Keep the locally generate
 Build a local APK with a custom incoming ringtone using `pwsh -File .\Build-Apk.ps1 -RingtoneWav <path-to-16-bit-PCM-WAV>`. The APK filename ends in `-Ringtone.apk`. The supplied sound plays on incoming SIP calls, including while the registered app runs in the background.
 
 Run `pwsh -File .\Test-Apk.ps1 -ApkPath <path-to-apk>` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
+
+## Changes in 0.1.5
+
+- Show the registered SIP extension as a compact badge beside **✓ Connected**.
 
 ## Changes in 0.1.4
 

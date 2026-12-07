@@ -42,6 +42,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -227,11 +228,16 @@ public final class MainActivity extends Activity {
         badge.setPadding(dp(12), dp(6), dp(12), dp(6));
         badge.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         registration.addView(badge, new LinearLayout.LayoutParams(-2, -2));
-        registeredExtension = text("", 13, MUTED, false);
+        registeredExtension = text("", 13, BLUE, true);
+        registeredExtension.setGravity(Gravity.CENTER);
+        registeredExtension.setPadding(dp(10), dp(6), dp(10), dp(6));
+        registeredExtension.setBackground(shape(0xFFEAF1FE, 16, 0xFFD4E0F6));
         registeredExtension.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        FrameLayout extensionSlot = new FrameLayout(this);
+        extensionSlot.addView(registeredExtension, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL));
         LinearLayout.LayoutParams extensionParams = new LinearLayout.LayoutParams(0, -2, 1);
-        extensionParams.setMarginStart(dp(10));
-        registration.addView(registeredExtension, extensionParams);
+        extensionParams.setMarginStart(dp(8));
+        registration.addView(extensionSlot, extensionParams);
         root.addView(registration, marginParams(-1, -2, 0, 9));
 
         navigation = row();
@@ -603,7 +609,8 @@ public final class MainActivity extends Activity {
         badge.setBackground(shape(connected ? GREEN : 0xFFE2EAF5, 16, 0));
         badge.setTextColor(connected ? Color.WHITE : MUTED);
         String extension = status.registeredExtension;
-        registeredExtension.setText(extension == null ? "" : "Extension " + extension);
+        registeredExtension.setText(extension == null ? "" : extension);
+        registeredExtension.setContentDescription(extension == null ? null : "Registered SIP account " + extension);
         registeredExtension.setVisibility(extension == null ? View.GONE : View.VISIBLE);
     }
 
