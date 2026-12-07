@@ -3,6 +3,9 @@ package com.cloudcoresoft.sipclient;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
@@ -12,12 +15,15 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -69,7 +75,7 @@ public final class MainActivity extends Activity {
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             service = ((SipService.LocalBinder) binder).service();
-            service.observe(MainActivity.this::updateStatus);
+            service.observe(MainActivity.this::updateStatus, resumed);
             if (permissionGrantedForPendingConnection) connectAfterPermission();
         }
 
@@ -93,6 +99,7 @@ public final class MainActivity extends Activity {
     private Button dialButton;
     private Button registrationButton;
     private Button speakerButton;
+    private Button callAlertsButton;
     private EditText dialField;
     private EditText serverField;
     private EditText userField;
@@ -105,6 +112,7 @@ public final class MainActivity extends Activity {
     private boolean permissionGrantedForPendingConnection;
     private boolean bound;
     private boolean active;
+    private boolean resumed;
     private String number = "";
     private String settingsMessage;
     private String draftServer = "";
@@ -139,12 +147,27 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (service != null) service.setMainCallUiVisible(true);
+        updateCallAlertsControl();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        if (service != null) service.setMainCallUiVisible(false);
+        super.onPause();
+    }
+
+    @Override
     public void onStop() {
         active = false;
         timer.removeCallbacks(tick);
         captureSettings();
         if (service != null) {
-            service.observe(null);
+            service.observe(null, false);
             service = null;
         }
         if (bound) {
@@ -225,6 +248,10 @@ public final class MainActivity extends Activity {
             }
             return true;
         });
+        menu.getMenu().add("Call alerts").setOnMenuItemClickListener(item -> {
+            showCallAlerts();
+            return true;
+        });
         menu.getMenu().add("About").setOnMenuItemClickListener(item -> {
             about();
             return true;
@@ -242,6 +269,8 @@ public final class MainActivity extends Activity {
     private void updateStatus(SipService.Status next) {
         SipService.Status previous = status;
         status = next;
+        setVolumeControlStream(next.call == SipService.Call.Incoming ? AudioManager.STREAM_RING
+            : next.call == SipService.Call.Idle ? AudioManager.USE_DEFAULT_STREAM_TYPE : AudioManager.STREAM_VOICE_CALL);
         if (next.call == SipService.Call.Incoming && previous.call != SipService.Call.Incoming) {
             show(Page.Dial);
         } else if (page == Page.Dial &&
@@ -254,6 +283,7 @@ public final class MainActivity extends Activity {
             updateNotice();
             updateDuration();
             updateSpeakerControl();
+            updateCallAlertsControl();
         }
     }
 
@@ -264,6 +294,7 @@ public final class MainActivity extends Activity {
         dialButton = null;
         registrationButton = null;
         speakerButton = null;
+        callAlertsButton = null;
         serverField = null;
         userField = null;
         passwordField = null;
@@ -291,6 +322,7 @@ public final class MainActivity extends Activity {
         updateNotice();
         updateDuration();
         updateSpeakerControl();
+        updateCallAlertsControl();
     }
 
     private void tab(String label, Page target, int left) {
@@ -389,6 +421,9 @@ public final class MainActivity extends Activity {
         }
         notice = text("", 14, MUTED, false);
         card.addView(notice, marginParams(-1, -2, 0, 10));
+        callAlertsButton = button("Enable call alerts", false);
+        callAlertsButton.setOnClickListener(view -> showCallAlerts());
+        card.addView(callAlertsButton, marginParams(-1, -2, 0, 6));
         return card;
     }
 
@@ -439,6 +474,9 @@ public final class MainActivity extends Activity {
         card.addView(registrationButton, marginParams(-1, -2, 0, 10));
         notice = text("", 14, RED, false);
         card.addView(notice, marginParams(-1, -2, 0, 10));
+        Button alerts = button("Call alerts", false);
+        alerts.setOnClickListener(view -> showCallAlerts());
+        card.addView(alerts);
         return card;
     }
 
@@ -576,6 +614,79 @@ public final class MainActivity extends Activity {
             description = "Open the gear menu and select SIP account to connect.";
         notice.setText(description == null ? "" : description);
         notice.setVisibility(description == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void updateCallAlertsControl() {
+        if (callAlertsButton == null) return;
+        NotificationManager notifications = getSystemService(NotificationManager.class);
+        boolean needsAttention = notificationAlertIssue(notifications) != null || fullScreenAlertsBlocked(notifications);
+        boolean connectedIdle = status.registration == SipService.Registration.Registered && status.call == SipService.Call.Idle;
+        callAlertsButton.setVisibility(connectedIdle && needsAttention ? View.VISIBLE : View.GONE);
+    }
+
+    private String notificationAlertIssue(NotificationManager notifications) {
+        if (!notifications.areNotificationsEnabled())
+            return "Allow notifications so Android can show incoming SIP calls while the app is in the background.";
+        NotificationChannel channel = notifications.getNotificationChannel(SipService.INCOMING_CHANNEL);
+        if (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE)
+            return "Turn on the Incoming SIP calls notification category.";
+        if (channel != null && channel.getImportance() < NotificationManager.IMPORTANCE_HIGH)
+            return "Set Incoming SIP calls to Alerting and turn on Pop on screen if available.";
+        return null;
+    }
+
+    private boolean fullScreenAlertsBlocked(NotificationManager notifications) {
+        return Build.VERSION.SDK_INT >= 34 && !notifications.canUseFullScreenIntent();
+    }
+
+    private void showCallAlerts() {
+        NotificationManager notifications = getSystemService(NotificationManager.class);
+        NotificationChannel channel = notifications.getNotificationChannel(SipService.INCOMING_CHANNEL);
+        LinearLayout details = column();
+        details.setPadding(dp(22), dp(10), dp(22), dp(10));
+        String notificationIssue = notificationAlertIssue(notifications);
+        if (notificationIssue != null)
+            details.addView(text(notificationIssue, 14, INK, false), marginParams(-1, -2, 0, 8));
+        if (fullScreenAlertsBlocked(notifications)) {
+            details.addView(text("Allow full-screen alerts to show the incoming call controls when the phone is locked.",
+                14, INK, false), marginParams(-1, -2, 0, 8));
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Call alerts").setView(details)
+            .setPositiveButton("Close", null).create();
+        boolean openChannel = notifications.areNotificationsEnabled() && channel != null;
+        Intent notificationSettings = new Intent(openChannel
+            ? Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+        if (openChannel) notificationSettings.putExtra(Settings.EXTRA_CHANNEL_ID, SipService.INCOMING_CHANNEL);
+        Button notificationButton = button(openChannel ? "Incoming SIP calls" : "App notifications", false);
+        notificationButton.setOnClickListener(view -> openCallAlertSettings(dialog, notificationSettings));
+        details.addView(notificationButton, marginParams(-1, -2, 0, 8));
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            Intent fullScreenSettings = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                Uri.fromParts("package", getPackageName(), null));
+            Button fullScreenButton = button("Full-screen alerts", false);
+            fullScreenButton.setOnClickListener(view -> openCallAlertSettings(dialog, fullScreenSettings));
+            details.addView(fullScreenButton, marginParams(-1, -2, 0, 8));
+        }
+        dialog.show();
+    }
+
+    private void openCallAlertSettings(AlertDialog dialog, Intent settings) {
+        dialog.dismiss();
+        try {
+            startActivity(settings);
+        } catch (ActivityNotFoundException | SecurityException ex) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                new AlertDialog.Builder(this).setTitle("Call alerts")
+                    .setMessage("Open Android Settings and find CloudCore SIP Client under Apps to manage its alerts.")
+                    .setPositiveButton("Close", null).show();
+            }
+        }
     }
 
     private void updateSpeakerControl() {

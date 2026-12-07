@@ -2,10 +2,17 @@
 [CmdletBinding()]
 param(
     [switch] $Offline,
-    [string] $GradleExecutable = "$PSScriptRoot\gradlew.bat"
+    [string] $GradleExecutable = "$PSScriptRoot\gradlew.bat",
+    [string] $RingtoneWav
 )
 
 $ErrorActionPreference = 'Stop'
+$ringtone = if ($RingtoneWav) {
+    Get-Item -LiteralPath $RingtoneWav
+}
+if ($ringtone -and ($ringtone.PSIsContainer -or $ringtone.Extension -ine '.wav' -or !$ringtone.Length)) {
+    throw 'RingtoneWav must be a nonempty 16-bit PCM WAV file.'
+}
 
 function Invoke-Checked {
     param([string] $Program, [string[]] $Arguments)
@@ -51,6 +58,12 @@ try {
     $env:ANDROID_SDK_ROOT = $sdk
     $gradleArguments = @('--no-daemon', '-p', $PSScriptRoot, ':app:assembleRelease')
     if ($Offline) { $gradleArguments += '--offline' }
+    if ($ringtone) {
+        $ringtoneAssets = Join-Path $work 'ringtone-assets'
+        $ringtoneDirectory = New-Item -ItemType Directory -Path (Join-Path $ringtoneAssets 'engine\sounds') -Force
+        Copy-Item -LiteralPath $ringtone.FullName -Destination (Join-Path $ringtoneDirectory.FullName 'ring.wav') -Force
+        $gradleArguments += "-PcloudcoreRingtoneAssets=$ringtoneAssets"
+    }
     Invoke-Checked $GradleExecutable $gradleArguments
 
     $unsigned = Join-Path $PSScriptRoot 'app\build\outputs\apk\release\app-release-unsigned.apk'
@@ -86,7 +99,8 @@ try {
     $output = (New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot 'artifacts\apk') -Force).FullName
     $aligned = Join-Path $work 'app-release-aligned.apk'
     $signed = Join-Path $work 'app-release-signed.apk'
-    $apk = Join-Path $output "CloudCoreSipClient-Android-$($version.Groups[1].Value).apk"
+    $suffix = if ($ringtone) { '-Ringtone' } else { '' }
+    $apk = Join-Path $output "CloudCoreSipClient-Android-$($version.Groups[1].Value)$suffix.apk"
 
     Invoke-Checked $zipalign @('-f', '-P', '16', '4', $unsigned, $aligned)
     Invoke-Checked $apksigner @('sign', '--ks', $key, '--ks-key-alias', 'cloudcoresoft',

@@ -67,7 +67,6 @@ final class BaresipRuntime implements Closeable {
         try (ServerSocket reservation = new ServerSocket()) {
             File sounds = new File(directory, "sounds");
             if (!sounds.mkdir()) throw new IOException("Could not prepare SIP audio.");
-            copyAsset(context, "engine/sounds/ring.wav", new File(sounds, "ring.wav"));
             copyAsset(context, "engine/sounds/ringback.wav", new File(sounds, "ringback.wav"));
             InetAddress loopback = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
             reservation.bind(new InetSocketAddress(loopback, 0));
@@ -252,6 +251,7 @@ final class BaresipRuntime implements Closeable {
             .append("sip_trans_def ").append(transport).append('\n')
             .append("call_max_calls 1\nstatmode_default off\ndns_getaddrinfo yes\n")
             .append("audio_player opensles,communication\naudio_source opensles,default\naudio_alert opensles,default\n")
+            .append("ring_aufile none\n")
             .append("module_path .\nmodule opensles.so\nmodule g711.so\nmodule auconv.so\nmodule auresamp.so\n")
             .append("module_app menu.so\nmodule_app ctrl_tcp.so\n")
             .append("ctrl_tcp_listen 127.0.0.1:").append(port).append('\n')
@@ -311,7 +311,6 @@ final class BaresipRuntime implements Closeable {
 
     private static void removeSession(File directory) {
         File sounds = new File(directory, "sounds");
-        new File(sounds, "ring.wav").delete();
         new File(sounds, "ringback.wav").delete();
         sounds.delete();
         File[] files = directory.listFiles();

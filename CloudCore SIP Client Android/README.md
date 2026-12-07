@@ -4,12 +4,14 @@ CloudCore SIP Client is a SIP voice app from CloudCoreSoft for Android 8.0 and l
 
 ## Install and connect
 
-1. Open `artifacts/apk/CloudCoreSipClient-Android-0.1.1.apk` on your phone and install it.
+1. Open the versioned APK under `artifacts/apk/` on your phone and install it.
 2. Tap the gear icon and select **SIP account**. Enter the SIP server and port, username or extension, and password. For example, if your provider uses UDP port 5080, enter your server as `sip.example.com:5080` and select **UDP**.
 3. Select **Connect** and allow microphone and notification access for voice calls and incoming call alerts.
 4. When **✓ Connected** appears, return to the dial pad and enter a number or SIP address. Select **Call** to dial. The call timer starts when the other party answers.
 
-When the app is in the background, Android can display **Answer** and **Decline** in an incoming call notification. Allow notifications and keep the **Incoming SIP calls** category enabled to see these alerts. Tap **Speaker** during a connected call to switch to loudspeaker. Tap it again to return to the normal call audio route.
+Open the gear menu and select **Call alerts** to check Android's settings for incoming calls. Allow app notifications and enable pop-up alerts for the **Incoming SIP calls** category. On Android 14 and later, enable **Full-screen alerts** to open the incoming call screen when the phone is locked or the display is off. When the phone is unlocked, Android can show **Answer** and **Decline** in a heads-up notification.
+
+Incoming calls use the phone's **Ring volume** through its loudspeaker. During an answered call, tap **Speaker** to switch call audio to loudspeaker, then tap it again to restore normal call routing.
 
 Select **Remember password on this phone** to save the password encrypted using Android Keystore. **Calls** and **Contacts** can load a number into the dial pad. The gear menu contains **About**, with the publisher and its website.
 
@@ -23,4 +25,15 @@ Use Android SDK Platform 36 and Build Tools 36.0.0, a JDK 17 or newer, and the p
 
 The build emits the signed APK under `artifacts/apk/`. Keep the locally generated signing key and its protected password file to build updates that install over this APK. These files are excluded from source control.
 
-Run `pwsh -File .\Test-Apk.ps1 -ApkPath .\artifacts\apk\CloudCoreSipClient-Android-0.1.1.apk` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
+Build a local APK with a custom incoming ringtone using `pwsh -File .\Build-Apk.ps1 -RingtoneWav <path-to-16-bit-PCM-WAV>`. The APK filename ends in `-Ringtone.apk`. The supplied sound plays on incoming SIP calls, including while the registered app runs in the background.
+
+Run `pwsh -File .\Test-Apk.ps1 -ApkPath <path-to-apk>` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
+
+## Changes in 0.1.3
+
+- Added a locked-screen incoming call view, a direct Answer action, and shortcuts to Android's call alert settings.
+- Incoming ringing uses Android's ringtone audio stream. The call audio route switches to the normal call device on answer and supports the Speaker control during the call.
+
+## Changes in 0.1.2
+
+- Added a local build option for a custom incoming-call ringtone.

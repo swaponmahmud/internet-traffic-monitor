@@ -47,6 +47,10 @@ try {
     foreach ($abi in 'arm64-v8a', 'x86_64') {
         if (!$archive.GetEntry("lib/$abi/libcloudcore_sip_engine.so")) { throw "Missing SIP engine for $abi." }
     }
+    $ringtone = $archive.GetEntry('assets/engine/sounds/ring.wav')
+    if (!$ringtone -or $ringtone.Length -le 44 -or $ringtone.CompressedLength -ne $ringtone.Length) {
+        throw 'The APK must contain an uncompressed ringtone WAV for Android playback.'
+    }
 }
 finally {
     $archive.Dispose()

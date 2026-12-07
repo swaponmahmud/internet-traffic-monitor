@@ -1,5 +1,6 @@
 package com.cloudcoresoft.sipclient;
 
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -16,6 +17,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 
 import org.json.JSONObject;
@@ -54,8 +56,7 @@ public final class SipService extends Service {
     }
 
     private static final String CONNECTION_CHANNEL = "sip-connection";
-    private static final String INCOMING_CHANNEL = "sip-incoming";
-    private static final String ACTION_ANSWER = "com.cloudcoresoft.sipclient.ANSWER";
+    static final String INCOMING_CHANNEL = "sip-incoming";
     private static final String ACTION_DECLINE = "com.cloudcoresoft.sipclient.DECLINE";
     private static final String CALL_ACTION_SCHEME = "cloudcore-sip-call";
     private static final String SPEAKER_ERROR = "The speaker output could not be changed.";
@@ -68,14 +69,19 @@ public final class SipService extends Service {
     private Call call = Call.Idle;
     private BaresipRuntime runtime;
     private Consumer<Status> listener;
+    private Consumer<Status> callScreenListener;
+    private boolean mainCallUiVisible;
     private SipAccount account;
     private PhoneStore store;
+    private IncomingRingtone ringtone;
     private int generation;
     private boolean foreground;
     private boolean incomingNoticePosted;
     private boolean incomingNoticeForeground;
     private boolean audioMode;
     private boolean speakerOn;
+    private boolean speakerRequested;
+    private AudioManager.OnCommunicationDeviceChangedListener audioDeviceListener;
     private String message;
     private String peer;
     private String callId;
@@ -91,6 +97,7 @@ public final class SipService extends Service {
     public void onCreate() {
         super.onCreate();
         store = new PhoneStore(this);
+        ringtone = new IncomingRingtone(this, main);
         NotificationChannel connection = new NotificationChannel(CONNECTION_CHANNEL, "SIP connection",
             NotificationManager.IMPORTANCE_LOW);
         NotificationChannel incoming = new NotificationChannel(INCOMING_CHANNEL, "Incoming SIP calls",
@@ -109,11 +116,11 @@ public final class SipService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
-        if (ACTION_ANSWER.equals(action) || ACTION_DECLINE.equals(action)) {
+        if (ACTION_DECLINE.equals(action)) {
             Uri data = intent.getData();
             if (incomingToken != null && data != null && CALL_ACTION_SCHEME.equals(data.getScheme())
                 && incomingToken.equals(data.getSchemeSpecificPart())) {
-                resolveIncoming(ACTION_ANSWER.equals(action));
+                resolveIncoming(false);
             }
             if (!foreground) stopSelf(startId);
             return START_NOT_STICKY;
@@ -129,10 +136,29 @@ public final class SipService extends Service {
         return START_NOT_STICKY;
     }
 
-    void observe(Consumer<Status> value) {
+    void observe(Consumer<Status> value, boolean visible) {
         listener = value;
+        mainCallUiVisible = visible;
         if (listener != null) listener.accept(snapshot());
         updateNotifications();
+    }
+
+    void setMainCallUiVisible(boolean visible) {
+        mainCallUiVisible = visible;
+        updateNotifications();
+    }
+
+    boolean isCurrentIncomingCall(String token) {
+        return token != null && token.equals(incomingToken) && (call == Call.Incoming || call == Call.Connected);
+    }
+
+    void observeCallScreen(Consumer<Status> observer) {
+        callScreenListener = observer;
+        observer.accept(snapshot());
+    }
+
+    void removeCallScreenObserver(Consumer<Status> observer) {
+        if (callScreenListener == observer) callScreenListener = null;
     }
 
     Status snapshot() {
@@ -202,8 +228,10 @@ public final class SipService extends Service {
     void toggleSpeaker() {
         if (call != Call.Connected) return;
         AudioManager audio = getSystemService(AudioManager.class);
-        if (audio != null && setSpeaker(audio, !speakerOn)) {
-            speakerOn = !speakerOn;
+        boolean enabled = !speakerOn;
+        if (audio != null && setSpeaker(audio, enabled)) {
+            speakerRequested = enabled;
+            speakerOn = speakerActive(audio);
             if (SPEAKER_ERROR.equals(message)) message = null;
         } else {
             message = SPEAKER_ERROR;
@@ -214,7 +242,9 @@ public final class SipService extends Service {
     private void resolveIncoming(boolean accept) {
         if (call != Call.Incoming || incomingActionPending) return;
         incomingActionPending = true;
+        ringtone.stop();
         if (accept) {
+            routeAudio(true);
             command("accept", callId, false);
         } else {
             String arguments = (callId == null ? "" : callId + " ") + "scode=603 reason=Decline";
@@ -224,7 +254,7 @@ public final class SipService extends Service {
 
     private void command(String name, String parameter, boolean dialing) {
         int attempt = generation;
-        String actionToken = incomingToken;
+        String actionToken = call == Call.Incoming ? incomingToken : null;
         operations.execute(() -> {
             try {
                 if (runtime == null || !runtime.send(name, parameter))
@@ -232,7 +262,11 @@ public final class SipService extends Service {
             } catch (IOException | InterruptedException | RuntimeException ex) {
                 main.post(() -> {
                     if (attempt != generation || (actionToken != null && !actionToken.equals(incomingToken))) return;
-                    if (actionToken != null) incomingActionPending = false;
+                    if (actionToken != null && call == Call.Incoming) {
+                        incomingActionPending = false;
+                        routeAudio(false);
+                        ringtone.play();
+                    }
                     if (dialing && call == Call.Outgoing) finishCall();
                     message = dialing ? "The call could not be started." : "The call command could not finish.";
                     notifyStatus();
@@ -269,9 +303,10 @@ public final class SipService extends Service {
                 break;
             case "CALL_ESTABLISHED":
                 if (current && call != Call.Idle && call != Call.Connected) {
+                    ringtone.stop();
+                    routeAudio(true);
                     call = Call.Connected;
                     callId = id;
-                    incomingToken = null;
                     incomingActionPending = false;
                     answered = true;
                     connectedAt = SystemClock.elapsedRealtime();
@@ -307,10 +342,12 @@ public final class SipService extends Service {
         peer = SipAccount.peerLabel(address);
         callTarget = outgoing ? address : SipAccount.callback(address);
         message = null;
-        routeAudio(true);
+        if (direction == Call.Incoming) ringtone.play();
+        else routeAudio(true);
     }
 
     private void finishCall() {
+        ringtone.stop();
         if (call != Call.Idle) {
             String kind = outgoing ? "Outgoing" : answered ? "Incoming" : "Missed";
             try {
@@ -348,15 +385,42 @@ public final class SipService extends Service {
     private void routeAudio(boolean active) {
         if (audioMode == active) return;
         AudioManager audio = getSystemService(AudioManager.class);
-        if (audio != null) {
-            try {
-                if (!active && speakerOn) setSpeaker(audio, false);
-                audio.setMode(active ? AudioManager.MODE_IN_COMMUNICATION : AudioManager.MODE_NORMAL);
-            } catch (SecurityException ignored) {
+        if (audio == null) return;
+        if (!active) {
+            if (Build.VERSION.SDK_INT >= 31 && audioDeviceListener != null) {
+                audio.removeOnCommunicationDeviceChangedListener(audioDeviceListener);
+                audioDeviceListener = null;
             }
+            if (speakerRequested) setSpeaker(audio, false);
+            speakerRequested = false;
         }
-        if (!active) speakerOn = false;
-        audioMode = active;
+        try {
+            audio.setMode(active ? AudioManager.MODE_IN_COMMUNICATION : AudioManager.MODE_NORMAL);
+            audioMode = active;
+        } catch (SecurityException ignored) {
+            audioMode = false;
+        }
+        speakerOn = audioMode && speakerActive(audio);
+        if (audioMode && Build.VERSION.SDK_INT >= 31) {
+            audioDeviceListener = device -> {
+                boolean usingSpeaker = isBuiltInSpeaker(device);
+                if (!audioMode || speakerOn == usingSpeaker) return;
+                speakerOn = usingSpeaker;
+                notifyStatus();
+            };
+            audio.addOnCommunicationDeviceChangedListener(getMainExecutor(), audioDeviceListener);
+        }
+    }
+
+    private static boolean isBuiltInSpeaker(AudioDeviceInfo device) {
+        return device != null && device.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean speakerActive(AudioManager audio) {
+        return Build.VERSION.SDK_INT >= 31
+            ? isBuiltInSpeaker(audio.getCommunicationDevice())
+            : audio.isSpeakerphoneOn();
     }
 
     @SuppressWarnings("deprecation")
@@ -370,23 +434,22 @@ public final class SipService extends Service {
                 audio.clearCommunicationDevice();
                 return true;
             }
-            for (AudioDeviceInfo device : audio.getAvailableCommunicationDevices()) {
-                if (device.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
-                    return audio.setCommunicationDevice(device);
-            }
+            AudioDeviceInfo speaker = IncomingRingtone.builtInSpeaker(audio.getAvailableCommunicationDevices());
+            return speaker != null && audio.setCommunicationDevice(speaker);
         } catch (IllegalArgumentException | SecurityException ignored) {
+            return false;
         }
-        return false;
     }
 
     private void notifyStatus() {
         if (listener != null) listener.accept(snapshot());
+        if (callScreenListener != null) callScreenListener.accept(snapshot());
         updateNotifications();
     }
 
     private void updateNotifications() {
         if (!foreground) return;
-        if (call == Call.Incoming && listener == null) {
+        if (call == Call.Incoming && needsIncomingNotice()) {
             if (!incomingNoticePosted) {
                 try {
                     showForegroundNotice(INCOMING_NOTICE, incomingNotice(true));
@@ -405,6 +468,13 @@ public final class SipService extends Service {
         incomingNoticeForeground = false;
     }
 
+    private boolean needsIncomingNotice() {
+        if (!mainCallUiVisible) return true;
+        KeyguardManager keyguard = getSystemService(KeyguardManager.class);
+        PowerManager power = getSystemService(PowerManager.class);
+        return (keyguard != null && keyguard.isKeyguardLocked()) || (power != null && !power.isInteractive());
+    }
+
     private void showForegroundNotice(int id, Notification notification) {
         if (Build.VERSION.SDK_INT >= 29)
             startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -414,12 +484,14 @@ public final class SipService extends Service {
 
     private Notification incomingNotice(boolean useCallStyle) {
         PendingIntent decline = incomingAction(ACTION_DECLINE);
-        PendingIntent answer = incomingAction(ACTION_ANSWER);
+        PendingIntent openScreen = openCallScreen(false);
+        PendingIntent answer = openCallScreen(true);
         Notification.Builder builder = new Notification.Builder(this, INCOMING_CHANNEL)
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle(peer)
             .setContentText("Incoming SIP call")
-            .setContentIntent(openApp())
+            .setContentIntent(openScreen)
+            .setFullScreenIntent(openScreen, true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setCategory(Notification.CATEGORY_CALL)
             .setOngoing(true);
@@ -433,6 +505,12 @@ public final class SipService extends Service {
             builder.addAction(new Notification.Action.Builder(null, "Answer", answer).build());
         }
         return builder.build();
+    }
+
+    private PendingIntent openCallScreen(boolean answer) {
+        Intent intent = IncomingCallActivity.forCall(this,
+            Uri.fromParts(CALL_ACTION_SCHEME, incomingToken, null), answer);
+        return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
     }
 
     private PendingIntent incomingAction(String action) {
@@ -474,6 +552,7 @@ public final class SipService extends Service {
     public void onDestroy() {
         generation++;
         listener = null;
+        callScreenListener = null;
         finishCall();
         notifications().cancel(INCOMING_NOTICE);
         operations.execute(this::closeRuntime);
