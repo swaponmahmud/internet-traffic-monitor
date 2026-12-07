@@ -31,6 +31,10 @@ Build a local APK with a custom incoming ringtone using `pwsh -File .\Build-Apk.
 
 Run `pwsh -File .\Test-Apk.ps1 -ApkPath <path-to-apk>` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
 
+## Changes in 0.1.10
+
+- Associate the incoming call notification with the running SIP foreground service for compatibility with Android's call notification ranking. Refresh the alert if the screen turns off during ringing.
+
 ## Changes in 0.1.9
 
 - Post the incoming alert separately from the SIP connection when full-screen access is available. Refresh the alert if the screen turns off during ringing.

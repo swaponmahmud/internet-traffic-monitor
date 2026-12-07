@@ -514,12 +514,9 @@ public final class SipService extends Service {
 
         boolean fullScreen = fullScreenAllowed();
         try {
-            if (fullScreen) {
-                manager.notify(id, incomingNotice(true));
-            } else {
-                showForegroundNotice(id, incomingNotice(true));
-                incomingNoticeForeground = true;
-            }
+            // Older Android versions give calls higher notification rank when associated with a foreground service.
+            showForegroundNotice(id, incomingNotice(true));
+            incomingNoticeForeground = true;
         } catch (IllegalArgumentException | IllegalStateException | SecurityException ex) {
             try {
                 manager.notify(id, incomingNotice(false));
