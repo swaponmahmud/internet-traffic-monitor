@@ -31,6 +31,11 @@ Build a local APK with a custom incoming ringtone using `pwsh -File .\Build-Apk.
 
 Run `pwsh -File .\Test-Apk.ps1 -ApkPath <path-to-apk>` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
 
+## Changes in 0.1.9
+
+- Post the incoming alert separately from the SIP connection when full-screen access is available. Refresh the alert if the screen turns off during ringing.
+- Show the last incoming alert's Android permission or presentation status in **Call alerts** without sharing caller or account details.
+
 ## Changes in 0.1.8
 
 - Show the incoming caller's SIP number or extension on the full-screen call view, including while the phone is locked. Android's notification privacy settings continue to control the separate notification.

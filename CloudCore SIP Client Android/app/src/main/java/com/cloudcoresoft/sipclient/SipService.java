@@ -8,7 +8,10 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Person;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -66,9 +69,15 @@ public final class SipService extends Service {
     private static final String SPEAKER_ERROR = "The speaker output could not be changed.";
     private static final int CONNECTION_NOTICE = 1;
     private static final int INCOMING_NOTICE = 2;
+    private static final int LOCKED_INCOMING_NOTICE = 3;
     private final LocalBinder binder = new LocalBinder();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService operations = Executors.newSingleThreadExecutor();
+    private final BroadcastReceiver screenOffReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) refreshIncomingAlertAfterLock();
+        }
+    };
     private Registration registration = Registration.Offline;
     private Call call = Call.Idle;
     private BaresipRuntime runtime;
@@ -80,8 +89,9 @@ public final class SipService extends Service {
     private IncomingRingtone ringtone;
     private int generation;
     private boolean foreground;
-    private boolean incomingNoticePosted;
+    private int incomingNoticeId;
     private boolean incomingNoticeForeground;
+    private String lastCallAlertSummary;
     private boolean audioMode;
     private boolean speakerOn;
     private boolean speakerRequested;
@@ -110,6 +120,9 @@ public final class SipService extends Service {
         incoming.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         notifications().createNotificationChannel(connection);
         notifications().createNotificationChannel(incoming);
+        IntentFilter screenOff = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOffReceiver, screenOff, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screenOffReceiver, screenOff);
     }
 
     @Override
@@ -163,6 +176,14 @@ public final class SipService extends Service {
 
     void removeCallScreenObserver(Consumer<Status> observer) {
         if (callScreenListener == observer) callScreenListener = null;
+    }
+
+    String lastCallAlertSummary() {
+        return lastCallAlertSummary;
+    }
+
+    void markCallScreenVisible(String token) {
+        if (isCurrentIncomingCall(token)) lastCallAlertSummary = "The incoming call screen opened.";
     }
 
     Status snapshot() {
@@ -347,8 +368,10 @@ public final class SipService extends Service {
         peer = SipAccount.peerLabel(address);
         callTarget = outgoing ? address : SipAccount.callback(address);
         message = null;
-        if (direction == Call.Incoming) ringtone.play();
-        else routeAudio(true);
+        if (direction == Call.Incoming) {
+            lastCallAlertSummary = "The SIP call reached the app.";
+            ringtone.play();
+        } else routeAudio(true);
     }
 
     private void finishCall() {
@@ -454,30 +477,76 @@ public final class SipService extends Service {
 
     private void updateNotifications() {
         if (!foreground) return;
-        if (call == Call.Incoming && needsIncomingNotice()) {
-            if (!incomingNoticePosted) {
-                try {
-                    showForegroundNotice(INCOMING_NOTICE, incomingNotice(true));
-                    incomingNoticeForeground = true;
-                } catch (IllegalArgumentException | IllegalStateException | SecurityException ex) {
-                    notifications().notify(INCOMING_NOTICE, incomingNotice(false));
-                }
-                incomingNoticePosted = true;
+        if (call == Call.Incoming) {
+            boolean locked = screenLockedOrOff();
+            if (!mainCallUiVisible || locked) {
+                if (incomingNoticeId == 0) postIncomingNotice(locked ? LOCKED_INCOMING_NOTICE : INCOMING_NOTICE);
+                return;
             }
-            return;
         }
-        if (incomingNoticeForeground) showForegroundNotice(CONNECTION_NOTICE, connectionNotice());
-        else notifications().notify(CONNECTION_NOTICE, connectionNotice());
-        if (incomingNoticePosted) notifications().cancel(INCOMING_NOTICE);
-        incomingNoticePosted = false;
-        incomingNoticeForeground = false;
+        clearIncomingNotice();
+        notifications().notify(CONNECTION_NOTICE, connectionNotice());
     }
 
-    private boolean needsIncomingNotice() {
-        if (!mainCallUiVisible) return true;
+    private void refreshIncomingAlertAfterLock() {
+        if (!foreground || call != Call.Incoming || callScreenListener != null || !screenLockedOrOff()) return;
+        if (incomingNoticeId == INCOMING_NOTICE && fullScreenAllowed()) clearIncomingNotice();
+        if (incomingNoticeId == 0) postIncomingNotice(LOCKED_INCOMING_NOTICE);
+    }
+
+    private boolean screenLockedOrOff() {
         KeyguardManager keyguard = getSystemService(KeyguardManager.class);
         PowerManager power = getSystemService(PowerManager.class);
         return (keyguard != null && keyguard.isKeyguardLocked()) || (power != null && !power.isInteractive());
+    }
+
+    private boolean fullScreenAllowed() {
+        return Build.VERSION.SDK_INT < 34 || notifications().canUseFullScreenIntent();
+    }
+
+    private void postIncomingNotice(int id) {
+        NotificationManager manager = notifications();
+        NotificationChannel channel = manager.getNotificationChannel(INCOMING_CHANNEL);
+        if (!manager.areNotificationsEnabled() || channel == null || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+            lastCallAlertSummary = "The SIP call reached the app. Android notifications for incoming calls were off.";
+            return;
+        }
+
+        boolean fullScreen = fullScreenAllowed();
+        try {
+            if (fullScreen) {
+                manager.notify(id, incomingNotice(true));
+            } else {
+                showForegroundNotice(id, incomingNotice(true));
+                incomingNoticeForeground = true;
+            }
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException ex) {
+            try {
+                manager.notify(id, incomingNotice(false));
+            } catch (IllegalArgumentException | IllegalStateException | SecurityException rejected) {
+                lastCallAlertSummary = "The SIP call reached the app. Android rejected its notification.";
+                return;
+            }
+        }
+
+        incomingNoticeId = id;
+        if (!fullScreen) {
+            lastCallAlertSummary = "The SIP call reached the app. Android full-screen access was off.";
+        } else if (channel.getImportance() < NotificationManager.IMPORTANCE_HIGH) {
+            lastCallAlertSummary = "The SIP call reached the app. Incoming SIP calls was not set to show pop-up alerts.";
+        } else {
+            lastCallAlertSummary = id == LOCKED_INCOMING_NOTICE
+                ? "The SIP call reached the app. The lock-screen alert was sent to Android."
+                : "The SIP call reached the app. The incoming call alert was sent to Android while the screen was on.";
+        }
+    }
+
+    private void clearIncomingNotice() {
+        if (incomingNoticeId == 0) return;
+        if (incomingNoticeForeground && foreground) showForegroundNotice(CONNECTION_NOTICE, connectionNotice());
+        notifications().cancel(incomingNoticeId);
+        incomingNoticeId = 0;
+        incomingNoticeForeground = false;
     }
 
     private void showForegroundNotice(int id, Notification notification) {
@@ -566,19 +635,19 @@ public final class SipService extends Service {
     private void leaveForeground() {
         foreground = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
-        if (incomingNoticePosted) notifications().cancel(INCOMING_NOTICE);
-        incomingNoticePosted = false;
-        incomingNoticeForeground = false;
+        clearIncomingNotice();
         stopSelf();
     }
 
     @Override
     public void onDestroy() {
         generation++;
+        unregisterReceiver(screenOffReceiver);
         listener = null;
         callScreenListener = null;
         finishCall();
-        notifications().cancel(INCOMING_NOTICE);
+        foreground = false;
+        clearIncomingNotice();
         operations.execute(this::closeRuntime);
         operations.shutdown();
         super.onDestroy();

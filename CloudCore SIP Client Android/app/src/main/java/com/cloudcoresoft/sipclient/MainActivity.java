@@ -8,6 +8,8 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
@@ -50,6 +52,7 @@ import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
@@ -691,6 +694,8 @@ public final class MainActivity extends Activity {
         NotificationChannel channel = notifications.getNotificationChannel(SipService.INCOMING_CHANNEL);
         LinearLayout details = column();
         details.setPadding(dp(22), dp(10), dp(22), dp(10));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(details);
         String notificationIssue = notificationAlertIssue(notifications);
         if (notificationIssue != null)
             details.addView(text(notificationIssue, 14, INK, false), marginParams(-1, -2, 0, 8));
@@ -698,8 +703,15 @@ public final class MainActivity extends Activity {
             details.addView(text("Allow full-screen alerts to show the incoming call controls when the phone is locked.",
                 14, INK, false), marginParams(-1, -2, 0, 8));
         }
+        int interruptionFilter = notifications.getCurrentInterruptionFilter();
+        if (interruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE
+            || interruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALARMS) {
+            details.addView(text("Do Not Disturb can hide incoming call alerts in this mode."
+                + " Turn it off in Android settings to test lock-screen calls.", 14, INK, false),
+                marginParams(-1, -2, 0, 8));
+        }
 
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Call alerts").setView(details)
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Call alerts").setView(scroll)
             .setPositiveButton("Close", null).create();
         boolean openChannel = notifications.areNotificationsEnabled() && channel != null;
         Intent notificationSettings = new Intent(openChannel
@@ -726,7 +738,28 @@ public final class MainActivity extends Activity {
                 new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
             details.addView(batteryButton, marginParams(-1, -2, 0, 8));
         }
+        String lastAlert = service == null ? null : service.lastCallAlertSummary();
+        if (lastAlert != null) addLastCallAlert(details, lastAlert);
         dialog.show();
+    }
+
+    private void addLastCallAlert(LinearLayout details, String summary) {
+        LinearLayout header = row();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(text("Last incoming call alert", 14, INK, true), new LinearLayout.LayoutParams(0, -2, 1));
+        Button copy = button("Copy", false);
+        copy.setContentDescription("Copy last incoming call alert");
+        copy.setMinHeight(dp(48));
+        copy.setMinWidth(dp(48));
+        copy.setOnClickListener(view -> {
+            ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+            clipboard.setPrimaryClip(ClipData.newPlainText("Last incoming call alert", summary));
+            if (Build.VERSION.SDK_INT < 33)
+                Toast.makeText(this, "Call alert copied", Toast.LENGTH_SHORT).show();
+        });
+        header.addView(copy, marginParams(-2, -2, 8, 0));
+        details.addView(header, marginParams(-1, -2, 0, 12));
+        details.addView(text(summary, 14, MUTED, false), marginParams(-1, -2, 0, 4));
     }
 
     private void openCallAlertSettings(AlertDialog dialog, Intent settings) {

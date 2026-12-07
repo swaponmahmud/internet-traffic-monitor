@@ -113,6 +113,12 @@ public final class IncomingCallActivity extends Activity {
         super.onStop();
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && service != null) service.markCallScreenVisible(token);
+    }
+
     private void readCallIntent(Intent intent) {
         Uri data = intent.getData();
         token = data == null ? null : data.getSchemeSpecificPart();
@@ -125,6 +131,7 @@ public final class IncomingCallActivity extends Activity {
             return;
         }
         service.observeCallScreen(observer);
+        if (hasWindowFocus()) service.markCallScreenVisible(token);
         if (answerRequested) {
             answerRequested = false;
             service.answer();
