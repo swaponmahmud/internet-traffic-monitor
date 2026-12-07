@@ -33,7 +33,10 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -89,6 +92,7 @@ public final class MainActivity extends Activity {
     private TextView notice;
     private Button dialButton;
     private Button registrationButton;
+    private Button speakerButton;
     private EditText dialField;
     private EditText serverField;
     private EditText userField;
@@ -179,19 +183,15 @@ public final class MainActivity extends Activity {
         LinearLayout title = row();
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.addView(text("CloudCore SIP Client", 19, INK, true), new LinearLayout.LayoutParams(0, -2, 1));
-        Button settings = button("⚙ Settings", false);
-        settings.setContentDescription("SIP settings");
-        settings.setOnClickListener(view -> {
-            if (page == Page.Settings) show(previousPage);
-            else {
-                previousPage = page;
-                show(Page.Settings);
-            }
-        });
-        title.addView(settings);
-        Button about = button("About", false);
-        about.setOnClickListener(view -> about());
-        title.addView(about, marginParams(-2, -2, 6, 0));
+        ImageButton menu = new ImageButton(this);
+        menu.setImageResource(R.drawable.ic_settings);
+        menu.setScaleType(ImageView.ScaleType.CENTER);
+        menu.setPadding(0, 0, 0, 0);
+        menu.setBackground(ripple(Color.WHITE, LINE, 8));
+        menu.setContentDescription("App menu");
+        menu.setTooltipText("App menu");
+        menu.setOnClickListener(this::openMenu);
+        title.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(title);
 
         badge = text("Offline", 13, MUTED, true);
@@ -216,6 +216,22 @@ public final class MainActivity extends Activity {
         root.requestApplyInsets();
     }
 
+    private void openMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor, Gravity.END);
+        menu.getMenu().add("SIP account").setOnMenuItemClickListener(item -> {
+            if (page != Page.Settings) {
+                previousPage = page;
+                show(Page.Settings);
+            }
+            return true;
+        });
+        menu.getMenu().add("About").setOnMenuItemClickListener(item -> {
+            about();
+            return true;
+        });
+        menu.show();
+    }
+
     private void show(Page target) {
         captureSettings();
         page = target;
@@ -237,6 +253,7 @@ public final class MainActivity extends Activity {
             updateSettingsControls();
             updateNotice();
             updateDuration();
+            updateSpeakerControl();
         }
     }
 
@@ -246,6 +263,7 @@ public final class MainActivity extends Activity {
         dialField = null;
         dialButton = null;
         registrationButton = null;
+        speakerButton = null;
         serverField = null;
         userField = null;
         passwordField = null;
@@ -272,6 +290,7 @@ public final class MainActivity extends Activity {
         updateSettingsControls();
         updateNotice();
         updateDuration();
+        updateSpeakerControl();
     }
 
     private void tab(String label, Page target, int left) {
@@ -357,6 +376,11 @@ public final class MainActivity extends Activity {
                 answer.setOnClickListener(view -> { if (service != null) service.answer(); });
                 actions.addView(answer);
             }
+            if (status.call == SipService.Call.Connected) {
+                speakerButton = button("Speaker", false);
+                speakerButton.setOnClickListener(view -> { if (service != null) service.toggleSpeaker(); });
+                actions.addView(speakerButton);
+            }
             Button end = button(status.call == SipService.Call.Incoming ? "Decline" : "End call", true);
             end.setBackground(ripple(RED, 0, 8));
             end.setOnClickListener(view -> { if (service != null) service.hangup(); });
@@ -370,7 +394,13 @@ public final class MainActivity extends Activity {
 
     private View settingsPage() {
         LinearLayout card = card();
-        card.addView(text("SIP settings", 20, INK, true));
+        LinearLayout heading = row();
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.addView(text("SIP account", 20, INK, true), new LinearLayout.LayoutParams(0, -2, 1));
+        Button done = button("Done", false);
+        done.setOnClickListener(view -> show(previousPage));
+        heading.addView(done);
+        card.addView(heading);
         label(card, "SIP server");
         serverField = input(draftServer, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, 255);
         serverField.setContentDescription("SIP server");
@@ -543,9 +573,19 @@ public final class MainActivity extends Activity {
         if (notice == null) return;
         String description = page == Page.Settings && settingsMessage != null ? settingsMessage : status.message;
         if (description == null && page == Page.Dial && status.registration == SipService.Registration.Offline)
-            description = "Open Settings to connect your SIP account.";
+            description = "Open the gear menu and select SIP account to connect.";
         notice.setText(description == null ? "" : description);
         notice.setVisibility(description == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void updateSpeakerControl() {
+        if (speakerButton == null) return;
+        boolean enabled = status.speakerOn;
+        speakerButton.setText(enabled ? "Speaker on" : "Speaker");
+        speakerButton.setContentDescription(enabled ? "Turn speaker off" : "Turn speaker on");
+        speakerButton.setSelected(enabled);
+        speakerButton.setTextColor(enabled ? Color.WHITE : INK);
+        speakerButton.setBackground(ripple(enabled ? BLUE : Color.WHITE, enabled ? 0 : LINE, 8));
     }
 
     private void updateDuration() {
@@ -567,7 +607,8 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (page != Page.Dial) show(Page.Dial);
+        if (page == Page.Settings) show(previousPage);
+        else if (page != Page.Dial) show(Page.Dial);
         else super.onBackPressed();
     }
 
@@ -655,6 +696,6 @@ public final class MainActivity extends Activity {
     }
 
     private static SipService.Status offline() {
-        return new SipService.Status(SipService.Registration.Offline, SipService.Call.Idle, null, 0, null);
+        return new SipService.Status(SipService.Registration.Offline, SipService.Call.Idle, null, 0, null, false);
     }
 }

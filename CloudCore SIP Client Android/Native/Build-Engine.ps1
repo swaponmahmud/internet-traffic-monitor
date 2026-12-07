@@ -83,7 +83,9 @@ try {
         Run-Tool $tar @('-xf', $reArchive, '-C', $reSource, '--strip-components', '1') 'extract-libre'
     }
 
-    $inputs = @($PSCommandPath, (Join-Path $PSScriptRoot 'bridge.c'), (Join-Path $PSScriptRoot 'ctrl-auth.patch'), (Join-Path $PSScriptRoot 'ctrl-register.patch'))
+    $patches = 'ctrl-auth.patch', 'ctrl-register.patch', 'opensles-voice-stream.patch'
+    $inputs = @($PSCommandPath, (Join-Path $PSScriptRoot 'bridge.c')) +
+        @($patches | ForEach-Object { Join-Path $PSScriptRoot $_ })
     $id = (($inputs | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash.Substring(0, 5) }) -join '')
     $sipSource = Join-Path $sources "sip-$id"
     $stamp = Join-Path $sipSource '.configured'
@@ -93,7 +95,7 @@ try {
         $oldCeiling = $env:GIT_CEILING_DIRECTORIES
         try {
             $env:GIT_CEILING_DIRECTORIES = $sources
-            foreach ($patch in 'ctrl-auth.patch', 'ctrl-register.patch') {
+            foreach ($patch in $patches) {
                 Run-Tool $git @('-C', $sipSource, 'apply', '--no-index', (Join-Path $PSScriptRoot $patch)) "apply-$patch"
             }
         }

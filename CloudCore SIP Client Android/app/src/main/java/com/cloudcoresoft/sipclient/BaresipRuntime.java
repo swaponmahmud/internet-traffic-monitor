@@ -251,7 +251,7 @@ final class BaresipRuntime implements Closeable {
             .append("sip_transports ").append(transport).append('\n')
             .append("sip_trans_def ").append(transport).append('\n')
             .append("call_max_calls 1\nstatmode_default off\ndns_getaddrinfo yes\n")
-            .append("audio_player opensles,default\naudio_source opensles,default\naudio_alert opensles,default\n")
+            .append("audio_player opensles,communication\naudio_source opensles,default\naudio_alert opensles,default\n")
             .append("module_path .\nmodule opensles.so\nmodule g711.so\nmodule auconv.so\nmodule auresamp.so\n")
             .append("module_app menu.so\nmodule_app ctrl_tcp.so\n")
             .append("ctrl_tcp_listen 127.0.0.1:").append(port).append('\n')

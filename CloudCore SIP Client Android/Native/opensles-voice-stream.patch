@@ -1,0 +1,76 @@
+--- a/modules/opensles/player.c
++++ b/modules/opensles/player.c
+@@ -4,6 +4,7 @@
+  *
+  * Copyright (C) 2010 Alfred E. Heggestad
+  */
++#include <string.h>
+ #include <re.h>
+ #include <rem.h>
+ #include <baresip.h>
+@@ -85,7 +86,8 @@
+ }
+ 
+ 
+-static int createPlayer(struct auplay_st *st, struct auplay_prm *prm)
++static int createPlayer(struct auplay_st *st, struct auplay_prm *prm,
++			bool communication)
+ {
+ 	SLDataLocator_AndroidSimpleBufferQueue loc_bufq = {
+ 		SL_DATALOCATOR_ANDROIDSIMPLEBUFFERQUEUE, 2
+@@ -104,17 +106,34 @@
+ 		SL_DATALOCATOR_OUTPUTMIX, st->outputMixObject
+ 	};
+ 	SLDataSink audioSnk = {&loc_outmix, NULL};
+-	const SLInterfaceID ids[2] = {SL_IID_BUFFERQUEUE, SL_IID_EFFECTSEND};
+-	const SLboolean req[2] = {SL_BOOLEAN_TRUE, SL_BOOLEAN_TRUE};
++	const SLInterfaceID ids[] = {SL_IID_BUFFERQUEUE, SL_IID_EFFECTSEND,
++				     SL_IID_ANDROIDCONFIGURATION};
++	const SLboolean req[] = {SL_BOOLEAN_TRUE, SL_BOOLEAN_TRUE,
++				 SL_BOOLEAN_TRUE};
++	SLuint32 count = communication ? RE_ARRAY_SIZE(ids) : RE_ARRAY_SIZE(ids) - 1;
+ 	SLresult r;
+ 
+ 	r = (*engineEngine)->CreateAudioPlayer(engineEngine,
+ 					       &st->bqPlayerObject,
+ 					       &audioSrc, &audioSnk,
+-					       RE_ARRAY_SIZE(ids), ids, req);
++					       count, ids, req);
+ 	if (SL_RESULT_SUCCESS != r) {
+ 		warning("opensles: CreateAudioPlayer error: r = %d\n", r);
+ 		return ENODEV;
++	}
++
++	if (communication) {
++		SLAndroidConfigurationItf config;
++		SLint32 stream = SL_ANDROID_STREAM_VOICE;
++
++		r = (*st->bqPlayerObject)->GetInterface(st->bqPlayerObject,
++					SL_IID_ANDROIDCONFIGURATION, &config);
++		if (SL_RESULT_SUCCESS != r)
++			return ENODEV;
++		r = (*config)->SetConfiguration(config, SL_ANDROID_KEY_STREAM_TYPE,
++						&stream, sizeof(stream));
++		if (SL_RESULT_SUCCESS != r)
++			return ENODEV;
+ 	}
+ 
+ 	r = (*st->bqPlayerObject)->Realize(st->bqPlayerObject,
+@@ -154,7 +173,6 @@
+ {
+ 	struct auplay_st *st;
+ 	int err;
+-	(void)device;
+ 
+ 	if (!stp || !ap || !prm || !wh)
+ 		return EINVAL;
+@@ -191,7 +209,8 @@
+ 	if (err)
+ 		goto out;
+ 
+-	err = createPlayer(st, prm);
++	err = createPlayer(st, prm,
++			   device && !strcmp(device, "communication"));
+ 	if (err)
+ 		goto out;
+ 

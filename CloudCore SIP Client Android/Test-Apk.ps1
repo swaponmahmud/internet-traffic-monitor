@@ -86,6 +86,14 @@ function Get-UiNode([string] $Text, [switch] $Contains) {
     throw "The emulator did not show '$Text'."
 }
 
+function Press-UiNode($Node) {
+    $bounds = [regex]::Match($Node.GetAttribute('bounds'), '\[(\d+),(\d+)\]\[(\d+),(\d+)\]')
+    if (!$bounds.Success) { throw 'Could not find the Android control bounds.' }
+    $x = [int] (([int] $bounds.Groups[1].Value + [int] $bounds.Groups[3].Value) / 2)
+    $y = [int] (([int] $bounds.Groups[2].Value + [int] $bounds.Groups[4].Value) / 2)
+    Invoke-Adb @('shell', 'input', 'tap', "$x", "$y")
+}
+
 if ((Invoke-Adb @('shell', 'getprop', 'ro.kernel.qemu')).Trim() -ne '1') {
     throw 'Start an Android emulator and pass its serial with -Serial.'
 }
@@ -97,12 +105,10 @@ Invoke-Adb @('install', '-r', $apk)
 Invoke-Adb @('shell', 'am', 'force-stop', $package)
 Invoke-Adb @('shell', 'am', 'start', '-W', '-n', "$package/.MainActivity")
 try {
-    $about = Get-UiNode 'About'
-    $bounds = [regex]::Match($about.GetAttribute('bounds'), '\[(\d+),(\d+)\]\[(\d+),(\d+)\]')
-    if (!$bounds.Success) { throw 'Could not find the Android About button bounds.' }
-    $x = [int] (([int] $bounds.Groups[1].Value + [int] $bounds.Groups[3].Value) / 2)
-    $y = [int] (([int] $bounds.Groups[2].Value + [int] $bounds.Groups[4].Value) / 2)
-    Invoke-Adb @('shell', 'input', 'tap', "$x", "$y")
+    $menu = Get-UiNode 'App menu'
+    if ($menu.GetAttribute('text')) { throw 'The Android gear menu should show only an icon.' }
+    Press-UiNode $menu
+    Press-UiNode (Get-UiNode 'About')
     $null = Get-UiNode "Publisher: $publisher" -Contains
     $null = Get-UiNode 'https://cloudcoresoft.com/' -Contains
 }
