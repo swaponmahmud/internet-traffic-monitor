@@ -1,5 +1,6 @@
 package com.cloudcoresoft.sipclient;
 
+import android.app.ActivityOptions;
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -14,6 +15,7 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -34,15 +36,17 @@ public final class SipService extends Service {
 
     static final class Status {
         final Registration registration;
+        final String registeredExtension;
         final Call call;
         final String peer;
         final long connectedAt;
         final String message;
         final boolean speakerOn;
 
-        Status(Registration registration, Call call, String peer, long connectedAt, String message,
-               boolean speakerOn) {
+        Status(Registration registration, String registeredExtension, Call call, String peer,
+               long connectedAt, String message, boolean speakerOn) {
             this.registration = registration;
+            this.registeredExtension = registeredExtension;
             this.call = call;
             this.peer = peer;
             this.connectedAt = connectedAt;
@@ -162,7 +166,8 @@ public final class SipService extends Service {
     }
 
     Status snapshot() {
-        return new Status(registration, call, peer, connectedAt, message, speakerOn);
+        String extension = registration == Registration.Registered && account != null ? account.user : null;
+        return new Status(registration, extension, call, peer, connectedAt, message, speakerOn);
     }
 
     void connect(SipAccount profile) {
@@ -484,17 +489,21 @@ public final class SipService extends Service {
 
     private Notification incomingNotice(boolean useCallStyle) {
         PendingIntent decline = incomingAction(ACTION_DECLINE);
-        PendingIntent openScreen = openCallScreen(false);
-        PendingIntent answer = openCallScreen(true);
-        Notification.Builder builder = new Notification.Builder(this, INCOMING_CHANNEL)
-            .setSmallIcon(android.R.drawable.sym_action_call)
+        PendingIntent openScreen = openCallScreen(false, false);
+        PendingIntent fullScreen = openCallScreen(false, true);
+        PendingIntent answer = openCallScreen(true, false);
+        Notification publicNotice = incomingNoticeBuilder(openScreen)
+            .setContentTitle("Incoming SIP call")
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .addAction(new Notification.Action.Builder(null, "Decline", decline).build())
+            .addAction(new Notification.Action.Builder(null, "Answer", answer).build())
+            .build();
+        Notification.Builder builder = incomingNoticeBuilder(openScreen)
             .setContentTitle(peer)
             .setContentText("Incoming SIP call")
-            .setContentIntent(openScreen)
-            .setFullScreenIntent(openScreen, true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setCategory(Notification.CATEGORY_CALL)
-            .setOngoing(true);
+            .setPublicVersion(publicNotice)
+            .setFullScreenIntent(fullScreen, true);
         if (Build.VERSION.SDK_INT >= 31)
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (useCallStyle && Build.VERSION.SDK_INT >= 31) {
@@ -507,10 +516,25 @@ public final class SipService extends Service {
         return builder.build();
     }
 
-    private PendingIntent openCallScreen(boolean answer) {
+    private Notification.Builder incomingNoticeBuilder(PendingIntent openScreen) {
+        return new Notification.Builder(this, INCOMING_CHANNEL)
+            .setSmallIcon(android.R.drawable.sym_action_call)
+            .setContentIntent(openScreen)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setOngoing(true);
+    }
+
+    private PendingIntent openCallScreen(boolean answer, boolean fullScreen) {
         Intent intent = IncomingCallActivity.forCall(this,
             Uri.fromParts(CALL_ACTION_SCHEME, incomingToken, null), answer);
-        return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+        Bundle options = null;
+        if (fullScreen && Build.VERSION.SDK_INT >= 35 && notifications().canUseFullScreenIntent()) {
+            int mode = Build.VERSION.SDK_INT >= 36
+                ? ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+                : ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED;
+            options = ActivityOptions.makeBasic().setPendingIntentCreatorBackgroundActivityStartMode(mode).toBundle();
+        }
+        return PendingIntent.getActivity(this, fullScreen ? 1 : 0, intent, PendingIntent.FLAG_IMMUTABLE, options);
     }
 
     private PendingIntent incomingAction(String action) {

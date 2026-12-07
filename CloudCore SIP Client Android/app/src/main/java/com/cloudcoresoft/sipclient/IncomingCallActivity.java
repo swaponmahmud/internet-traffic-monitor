@@ -21,6 +21,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -69,7 +70,10 @@ public final class IncomingCallActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedState) {
         super.onCreate(savedState);
-        if (Build.VERSION.SDK_INT < 27) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        } else {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
@@ -102,6 +106,7 @@ public final class IncomingCallActivity extends Activity {
     @Override
     protected void onStop() {
         main.removeCallbacks(tick);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (service != null) service.removeCallScreenObserver(observer);
         service = null;
         if (bound) unbindService(connection);
@@ -152,6 +157,12 @@ public final class IncomingCallActivity extends Activity {
         content.setPadding(dp(24), dp(24), dp(24), dp(24));
         root.addView(content, new ScrollView.LayoutParams(-1, -2));
 
+        ImageView callIcon = new ImageView(this);
+        callIcon.setImageResource(android.R.drawable.sym_action_call);
+        callIcon.setColorFilter(0xFF126542);
+        LinearLayout.LayoutParams iconLayout = new LinearLayout.LayoutParams(dp(52), dp(52));
+        iconLayout.bottomMargin = dp(14);
+        content.addView(callIcon, iconLayout);
         state = label("Incoming SIP call", 26, true);
         content.addView(state);
         caller = label("", 23, false);
@@ -180,6 +191,8 @@ public final class IncomingCallActivity extends Activity {
         }
         status = next;
         boolean connected = next.call == SipService.Call.Connected;
+        if (connected) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setVolumeControlStream(connected ? AudioManager.STREAM_VOICE_CALL : AudioManager.STREAM_RING);
         state.setText(connected ? "Call in progress" : "Incoming SIP call");
         KeyguardManager keyguard = getSystemService(KeyguardManager.class);

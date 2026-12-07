@@ -7,9 +7,11 @@ CloudCore SIP Client is a SIP voice app from CloudCoreSoft for Android 8.0 and l
 1. Open the versioned APK under `artifacts/apk/` on your phone and install it.
 2. Tap the gear icon and select **SIP account**. Enter the SIP server and port, username or extension, and password. For example, if your provider uses UDP port 5080, enter your server as `sip.example.com:5080` and select **UDP**.
 3. Select **Connect** and allow microphone and notification access for voice calls and incoming call alerts.
-4. When **✓ Connected** appears, return to the dial pad and enter a number or SIP address. Select **Call** to dial. The call timer starts when the other party answers.
+4. When **✓ Connected** appears with your registered extension, return to the dial pad and enter a number or SIP address. Select **Call** to dial. The call timer starts when the other party answers.
 
 Open the gear menu and select **Call alerts** to check Android's settings for incoming calls. Allow app notifications and enable pop-up alerts for the **Incoming SIP calls** category. On Android 14 and later, enable **Full-screen alerts** to open the incoming call screen when the phone is locked or the display is off. When the phone is unlocked, Android can show **Answer** and **Decline** in a heads-up notification.
+
+If the dial pad shows **Enable lock-screen calls**, open it to grant full-screen access. Let the **Incoming SIP calls** category appear on the lock screen. If calls stop arriving after the phone has been locked for a while, **Call alerts → Battery optimization settings** opens Android's controls for the app's SIP connection during idle periods.
 
 Incoming calls use the phone's **Ring volume** through its loudspeaker. During an answered call, tap **Speaker** to switch call audio to loudspeaker, then tap it again to restore normal call routing.
 
@@ -28,6 +30,12 @@ The build emits the signed APK under `artifacts/apk/`. Keep the locally generate
 Build a local APK with a custom incoming ringtone using `pwsh -File .\Build-Apk.ps1 -RingtoneWav <path-to-16-bit-PCM-WAV>`. The APK filename ends in `-Ringtone.apk`. The supplied sound plays on incoming SIP calls, including while the registered app runs in the background.
 
 Run `pwsh -File .\Test-Apk.ps1 -ApkPath <path-to-apk>` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
+
+## Changes in 0.1.4
+
+- Show the registered SIP extension beside **✓ Connected**.
+- Improve incoming call presentation on a locked or sleeping screen and show a privacy-safe incoming call notification when Android hides caller details.
+- Add a direct shortcut to grant lock-screen call access and a setting link for calls delayed by battery optimization.
 
 ## Changes in 0.1.3
 

@@ -2,7 +2,9 @@ package com.cloudcoresoft.sipclient;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
@@ -22,6 +24,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.Editable;
@@ -94,6 +97,7 @@ public final class MainActivity extends Activity {
     private LinearLayout navigation;
     private ScrollView body;
     private TextView badge;
+    private TextView registeredExtension;
     private TextView duration;
     private TextView notice;
     private Button dialButton;
@@ -217,10 +221,18 @@ public final class MainActivity extends Activity {
         title.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(title);
 
+        LinearLayout registration = row();
+        registration.setGravity(Gravity.CENTER_VERTICAL);
         badge = text("Offline", 13, MUTED, true);
         badge.setPadding(dp(12), dp(6), dp(12), dp(6));
         badge.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        root.addView(badge, marginParams(-2, -2, 0, 9));
+        registration.addView(badge, new LinearLayout.LayoutParams(-2, -2));
+        registeredExtension = text("", 13, MUTED, false);
+        registeredExtension.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout.LayoutParams extensionParams = new LinearLayout.LayoutParams(0, -2, 1);
+        extensionParams.setMarginStart(dp(10));
+        registration.addView(registeredExtension, extensionParams);
+        root.addView(registration, marginParams(-1, -2, 0, 9));
 
         navigation = row();
         root.addView(navigation, marginParams(-1, -2, 0, 10));
@@ -422,7 +434,7 @@ public final class MainActivity extends Activity {
         notice = text("", 14, MUTED, false);
         card.addView(notice, marginParams(-1, -2, 0, 10));
         callAlertsButton = button("Enable call alerts", false);
-        callAlertsButton.setOnClickListener(view -> showCallAlerts());
+        callAlertsButton.setOnClickListener(view -> openCallAlertsShortcut());
         card.addView(callAlertsButton, marginParams(-1, -2, 0, 6));
         return card;
     }
@@ -590,6 +602,9 @@ public final class MainActivity extends Activity {
         badge.setText(text);
         badge.setBackground(shape(connected ? GREEN : 0xFFE2EAF5, 16, 0));
         badge.setTextColor(connected ? Color.WHITE : MUTED);
+        String extension = status.registeredExtension;
+        registeredExtension.setText(extension == null ? "" : "Extension " + extension);
+        registeredExtension.setVisibility(extension == null ? View.GONE : View.VISIBLE);
     }
 
     private void updateSettingsControls() {
@@ -619,8 +634,11 @@ public final class MainActivity extends Activity {
     private void updateCallAlertsControl() {
         if (callAlertsButton == null) return;
         NotificationManager notifications = getSystemService(NotificationManager.class);
-        boolean needsAttention = notificationAlertIssue(notifications) != null || fullScreenAlertsBlocked(notifications);
+        boolean notificationIssue = notificationAlertIssue(notifications) != null;
+        boolean lockScreenBlocked = fullScreenAlertsBlocked(notifications);
+        boolean needsAttention = notificationIssue || lockScreenBlocked || backgroundRestricted();
         boolean connectedIdle = status.registration == SipService.Registration.Registered && status.call == SipService.Call.Idle;
+        callAlertsButton.setText(lockScreenBlocked && !notificationIssue ? "Enable lock-screen calls" : "Check call alerts");
         callAlertsButton.setVisibility(connectedIdle && needsAttention ? View.VISIBLE : View.GONE);
     }
 
@@ -632,11 +650,33 @@ public final class MainActivity extends Activity {
             return "Turn on the Incoming SIP calls notification category.";
         if (channel != null && channel.getImportance() < NotificationManager.IMPORTANCE_HIGH)
             return "Set Incoming SIP calls to Alerting and turn on Pop on screen if available.";
+        if (channel != null && channel.getLockscreenVisibility() == Notification.VISIBILITY_SECRET)
+            return "Allow the Incoming SIP calls category on the lock screen in Android Settings.";
         return null;
     }
 
     private boolean fullScreenAlertsBlocked(NotificationManager notifications) {
         return Build.VERSION.SDK_INT >= 34 && !notifications.canUseFullScreenIntent();
+    }
+
+    private boolean backgroundRestricted() {
+        if (Build.VERSION.SDK_INT < 28) return false;
+        ActivityManager manager = getSystemService(ActivityManager.class);
+        return manager != null && manager.isBackgroundRestricted();
+    }
+
+    private Intent fullScreenAlertSettings() {
+        return new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+            Uri.fromParts("package", getPackageName(), null));
+    }
+
+    private void openCallAlertsShortcut() {
+        NotificationManager notifications = getSystemService(NotificationManager.class);
+        if (notificationAlertIssue(notifications) == null && fullScreenAlertsBlocked(notifications)) {
+            openCallAlertSettings(null, fullScreenAlertSettings());
+        } else {
+            showCallAlerts();
+        }
     }
 
     private void showCallAlerts() {
@@ -664,17 +704,26 @@ public final class MainActivity extends Activity {
         details.addView(notificationButton, marginParams(-1, -2, 0, 8));
 
         if (Build.VERSION.SDK_INT >= 34) {
-            Intent fullScreenSettings = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                Uri.fromParts("package", getPackageName(), null));
             Button fullScreenButton = button("Full-screen alerts", false);
-            fullScreenButton.setOnClickListener(view -> openCallAlertSettings(dialog, fullScreenSettings));
+            fullScreenButton.setOnClickListener(view -> openCallAlertSettings(dialog, fullScreenAlertSettings()));
             details.addView(fullScreenButton, marginParams(-1, -2, 0, 8));
+        }
+        PowerManager power = getSystemService(PowerManager.class);
+        if (power != null && !power.isIgnoringBatteryOptimizations(getPackageName())) {
+            String batteryHelp = backgroundRestricted()
+                ? "Android currently restricts this app in the background."
+                : "If calls stop arriving after the phone has been locked for a while, check battery optimization for CloudCore SIP Client.";
+            details.addView(text(batteryHelp, 14, INK, false), marginParams(-1, -2, 0, 6));
+            Button batteryButton = button("Battery optimization settings", false);
+            batteryButton.setOnClickListener(view -> openCallAlertSettings(dialog,
+                new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
+            details.addView(batteryButton, marginParams(-1, -2, 0, 8));
         }
         dialog.show();
     }
 
     private void openCallAlertSettings(AlertDialog dialog, Intent settings) {
-        dialog.dismiss();
+        if (dialog != null) dialog.dismiss();
         try {
             startActivity(settings);
         } catch (ActivityNotFoundException | SecurityException ex) {
@@ -807,6 +856,6 @@ public final class MainActivity extends Activity {
     }
 
     private static SipService.Status offline() {
-        return new SipService.Status(SipService.Registration.Offline, SipService.Call.Idle, null, 0, null, false);
+        return new SipService.Status(SipService.Registration.Offline, null, SipService.Call.Idle, null, 0, null, false);
     }
 }
