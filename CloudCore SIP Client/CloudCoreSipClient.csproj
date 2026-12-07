@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <SelfContained>false</SelfContained>
+    <RollForward>LatestPatch</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>CloudCoreSipClient</AssemblyName>
+    <RootNamespace>CloudCoreSipClient</RootNamespace>
+    <Product>CloudCore SIP Client</Product>
+    <PublisherName>CloudCoreSoft</PublisherName>
+    <Company>$(PublisherName)</Company>
+    <Publisher>$(PublisherName)</Publisher>
+    <Authors>$(PublisherName)</Authors>
+    <PackageProjectUrl>https://cloudcoresoft.com/</PackageProjectUrl>
+    <Version>0.1.5</Version>
+    <Description>A Windows softphone for SIP voice calls.</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/CloudCoreSipClient.ico</ApplicationIcon>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Native/**;Packaging/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="PublisherWebsite" Value="$(PackageProjectUrl)" />
+    <Resource Include="$(ApplicationIcon)" />
+  </ItemGroup>
+  <Import Project="Native/Baresip.targets" />
+</Project>

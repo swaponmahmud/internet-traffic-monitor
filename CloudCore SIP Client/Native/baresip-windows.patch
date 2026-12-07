@@ -1,0 +1,276 @@
+--- a/modules/ctrl_tcp/ctrl_tcp.c
++++ b/modules/ctrl_tcp/ctrl_tcp.c
+@@ -4,6 +4,7 @@
+  * Copyright (C) 2018 46 Labs LLC
+  */
+ 
++#include <string.h>
+ #include <re.h>
+ #include <baresip.h>
+ 
+@@ -87,12 +88,15 @@
+  */
+ 
+ 
+-enum {CTRL_PORT = 4444};
++enum {AUTH_LENGTH = 64};
+ 
+ struct ctrl_st {
+ 	struct tcp_sock *ts;
+ 	struct tcp_conn *tc;
+ 	struct netstring *ns;
++	char auth[AUTH_LENGTH + 1];
++	uint16_t peer_port;
++	bool authenticated;
+ };
+ 
+ static struct ctrl_st *ctrl = NULL;  /* allow only one instance */
+@@ -164,6 +168,22 @@
+ }
+ 
+ 
++/* The token is random and its length is fixed by the application. */
++static bool auth_matches(const char *expected, const char *candidate)
++{
++	volatile unsigned difference = 0;
++	size_t i;
++
++	if (str_len(candidate) != AUTH_LENGTH)
++		return false;
++
++	for (i = 0; i < AUTH_LENGTH; ++i)
++		difference |= (unsigned char)expected[i] ^ (unsigned char)candidate[i];
++
++	return difference == 0;
++}
++
++
+ static bool command_handler(struct mbuf *mb, void *arg)
+ {
+ 	struct ctrl_st *st = arg;
+@@ -180,6 +200,10 @@
+ 		goto out;
+ 	}
+ 
++	if (!auth_matches(st->auth, odict_string(od, "auth")))
++		goto out;
++
++	st->authenticated = true;
+ 	cmd = odict_string(od, "command");
+ 	prm = odict_string(od, "params");
+ 	tok = odict_string(od, "token");
+@@ -230,6 +254,7 @@
+ 
+ 	(void)err;
+ 
++	st->authenticated = false;
+ 	st->tc = mem_deref(st->tc);
+ }
+ 
+@@ -238,14 +263,21 @@
+ {
+ 	struct ctrl_st *st = arg;
+ 
+-	(void)peer;
+-
+-	/* only one connection allowed */
+-	st->tc = mem_deref(st->tc);
++	int err;
++
++	/* The parent binds its end exclusively before it starts the engine. */
++	if (st->tc || sa_af(peer) != AF_INET || sa_in(peer) != INADDR_LOOPBACK ||
++	    sa_port(peer) != st->peer_port) {
++		tcp_reject(st->ts);
++		return;
++	}
++
+ 	st->ns = mem_deref(st->ns);
+-
+-	(void)tcp_accept(&st->tc, st->ts, NULL, NULL, tcp_close_handler, st);
+-	(void)netstring_insert(&st->ns, st->tc, 0, command_handler, st);
++	err = tcp_accept(&st->tc, st->ts, NULL, NULL, tcp_close_handler, st);
++	if (!err)
++		err = netstring_insert(&st->ns, st->tc, 0, command_handler, st);
++	if (err)
++		st->tc = mem_deref(st->tc);
+ }
+ 
+ 
+@@ -280,7 +312,7 @@
+ 		goto out;
+ 	}
+ 
+-	if (st->tc) {
++	if (st->tc && st->authenticated) {
+ 		buf->pos = NETSTRING_HEADER_SIZE;
+ 		err = tcp_send(st->tc, buf);
+ 		if (err) {
+@@ -324,7 +356,7 @@
+ 	}
+ 
+ 	buf->pos = NETSTRING_HEADER_SIZE;
+-	if (!st->tc)
++	if (!st->tc || !st->authenticated)
+ 		goto out;
+ 
+ 	err = tcp_send(st->tc, buf);
+@@ -349,7 +381,8 @@
+ }
+ 
+ 
+-static int ctrl_alloc(struct ctrl_st **stp, const struct sa *laddr)
++static int ctrl_alloc(struct ctrl_st **stp, const struct sa *laddr,
++		      uint16_t peer_port, const char *auth)
+ {
+ 	struct ctrl_st *st;
+ 	int err;
+@@ -361,6 +394,8 @@
+ 	if (!st)
+ 		return ENOMEM;
+ 
++	st->peer_port = peer_port;
++	memcpy(st->auth, auth, sizeof(st->auth));
+ 	err = tcp_listen(&st->ts, laddr, tcp_conn_handler, st);
+ 	if (err) {
+ 		warning("ctrl_tcp: failed to listen on TCP %J (%m)\n",
+@@ -383,25 +418,42 @@
+ static int ctrl_init(void)
+ {
+ 	struct sa laddr;
+-	int err;
+-
+-	if (conf_get_sa(conf_cur(), "ctrl_tcp_listen", &laddr)) {
+-		sa_set_str(&laddr, "0.0.0.0", CTRL_PORT);
+-	}
+-
+-	err = ctrl_alloc(&ctrl, &laddr);
++	char auth[AUTH_LENGTH + 2];
++	uint32_t peer_port;
++	int err;
++
++	if (conf_get_sa(conf_cur(), "ctrl_tcp_listen", &laddr) ||
++	    sa_af(&laddr) != AF_INET || sa_in(&laddr) != INADDR_LOOPBACK ||
++	    !sa_port(&laddr))
++		return EINVAL;
++
++	if (conf_get_u32(conf_cur(), "ctrl_tcp_peer_port", &peer_port) ||
++	    !peer_port || peer_port > UINT16_MAX ||
++	    conf_get_str(conf_cur(), "ctrl_tcp_token", auth, sizeof(auth)) ||
++	    str_len(auth) != AUTH_LENGTH ||
++	    strspn(auth, "0123456789abcdefABCDEF") != AUTH_LENGTH)
++		return EINVAL;
++
++	err = ctrl_alloc(&ctrl, &laddr, (uint16_t)peer_port, auth);
+ 	if (err)
+ 		return err;
+ 
+ 	err = bevent_register(event_handler, ctrl);
+ 	if (err)
+-		return err;
++		goto out;
+ 
+ 	err = message_listen(baresip_message(), message_handler, ctrl);
+-	if (err)
+-		return err;
+-
++	if (err) {
++		bevent_unregister(event_handler);
++		goto out;
++	}
++
++	info("CloudCore control ready.\n");
+ 	return 0;
++
++out:
++	ctrl = mem_deref(ctrl);
++	return err;
+ }
+ 
+ 
+--- a/src/main.c
++++ b/src/main.c
+@@ -4,6 +4,7 @@
+  * Copyright (C) 2010 - 2021 Alfred E. Heggestad
+  */
+ #include <stdlib.h>
++#include <string.h>
+ #ifdef HAVE_UNISTD_H
+ #include <unistd.h>
+ #endif
+@@ -219,6 +220,32 @@
+ 			break;
+ 		}
+ 	}
++#elif defined(_MSC_VER)
++	/* MSVC has no POSIX getopt.h. Accept the options used by the launcher. */
++	for (i = 1; i < (size_t)argc; ++i) {
++		const char *option = argv[i];
++		if (!strcmp(option, "-c")) {
++			log_enable_color(false);
++			dbg_flags &= ~DBG_ANSI;
++			continue;
++		}
++
++		if (++i == (size_t)argc) {
++			err = EINVAL;
++			goto out;
++		}
++
++		if (!strcmp(option, "-f"))
++			conf_path_set(argv[i]);
++		else if (!strcmp(option, "-p"))
++			audio_path = argv[i];
++		else if (!strcmp(option, "-a"))
++			software = argv[i];
++		else {
++			err = EINVAL;
++			goto out;
++		}
++	}
+ #else
+ 	(void)argc;
+ 	(void)argv;
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -210,7 +210,8 @@
+ # Modules
+ #
+ 
+-include(modules)
++# Static SIP and Windows audio modules distributed with CloudCore SIP Client.
++set(MODULES account auconv auresamp ctrl_tcp g711 menu srtp wasapi)
+ 
+ set(G722_MODULE_SELECTED ""
+     CACHE INTERNAL "Selected G722 implementation" FORCE)
+@@ -265,7 +266,7 @@
+ set(LINKLIBS ${RE_LIBRARIES} ${RE_LIBS})
+ 
+ if(WIN32)
+-  list(APPEND LINKLIBS winmm gdi32 crypt32 strmiids ole32 oleaut32)
++  list(APPEND LINKLIBS winmm gdi32 crypt32 strmiids ole32 oleaut32 bcrypt ntdll)
+ endif()
+ 
+ if(STATIC)
+@@ -294,7 +295,11 @@
+ # Target baresip executable
+ #
+ 
+-add_executable(baresip_exe src/main.c)
++if(MSVC)
++  add_executable(baresip_exe src/main.c src/cloudcore-version.rc)
++else()
++  add_executable(baresip_exe src/main.c)
++endif()
+ 
+ set_target_properties(baresip_exe PROPERTIES OUTPUT_NAME baresip)
+ 
+@@ -318,8 +323,7 @@
+ # Test and webrtc
+ #
+ 
+-add_subdirectory(webrtc)
+-add_subdirectory(test)
++# The CloudCore SIP Client payload builds only the application.
+ 
+ 
+ ##############################################################################

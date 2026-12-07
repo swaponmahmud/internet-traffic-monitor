@@ -1,0 +1,50 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Package Name="$(var.ProductName)" Manufacturer="$(var.PublisherName)" Version="$(var.ReleaseVersion)"
+           UpgradeCode="35D0F1E8-88F0-46C5-9A86-0A4E112201C7" Scope="perMachine" Compressed="yes">
+    <SummaryInformation Description="$(var.ProductName) x64 installer" Manufacturer="$(var.PublisherName)" />
+    <Property Id="ARPURLINFOABOUT" Value="https://cloudcoresoft.com/" />
+    <Property Id="ARPHELPLINK" Value="https://cloudcoresoft.com/" />
+    <Property Id="ARPCONTACT" Value="$(var.PublisherName)" />
+    <Icon Id="CloudCoreSipClient.ico" SourceFile="$(var.ApplicationIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="CloudCoreSipClient.ico" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of $(var.ProductName) is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <netfx:DotNetCompatibilityCheck Property="SIPCLIENTDESKTOPRUNTIME" RuntimeType="desktop"
+                                   Platform="x64" Version="$(var.DesktopRuntimeMinimum)" RollForward="latestPatch" />
+    <netfx:DotNetCompatibilityCheck Property="SIPCLIENTCORERUNTIME" RuntimeType="core"
+                                   Platform="x64" Version="$(var.CoreRuntimeMinimum)" RollForward="latestPatch" />
+    <Launch Condition='Installed OR (SIPCLIENTDESKTOPRUNTIME = "0" AND SIPCLIENTCORERUNTIME = "0")'
+            Message="Microsoft .NET Desktop Runtime 10 (x64) is required. Use CloudCoreSipClientSetup.exe to install it and retry." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="CloudCoreSoftFolder" Name="$(var.PublisherName)">
+        <Directory Id="SipClientFolder" Name="$(var.ProductName)" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="SipClientFeature" Title="$(var.ProductName)" Level="1">
+      <ComponentGroupRef Id="SipClientFiles" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="SipClientFiles" Directory="SipClientFolder">
+      <Files Include="!(bindpath.App)**">
+        <Exclude Files="!(bindpath.App)CloudCoreSipClient.exe" />
+        <Exclude Files="!(bindpath.App)**\*.pdb" />
+      </Files>
+      <Component Id="SipClientExecutableComponent" Guid="*" Bitness="always64">
+        <File Id="SipClientExecutable" Name="CloudCoreSipClient.exe"
+              Source="!(bindpath.App)CloudCoreSipClient.exe" KeyPath="yes">
+          <Shortcut Id="SipClientStartMenu" Directory="ProgramMenuFolder" Name="$(var.ProductName)"
+                    Description="Make and receive SIP calls" WorkingDirectory="SipClientFolder" Advertise="yes"
+                    Icon="CloudCoreSipClient.ico" />
+        </File>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

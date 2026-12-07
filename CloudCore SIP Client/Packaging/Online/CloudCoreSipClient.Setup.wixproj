@@ -1,0 +1,13 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- WiX rejects the Windows compatibility-shim target name Setup.exe (WIX0388). -->
+    <OutputName>CloudCoreSipClientSetup</OutputName>
+    <OutputType>Bundle</OutputType>
+    <DefineConstants>$(DefineConstants);ReleaseVersion=$(ReleaseVersion);PublisherName=$(PublisherName);ProductName=$(ProductName);AppInstaller=$(AppInstaller);DesktopRuntimeMinimum=$(DesktopRuntimeMinimum);CoreRuntimeMinimum=$(CoreRuntimeMinimum);RuntimeFileName=$(RuntimeFileName);RuntimeDownloadUrl=$(RuntimeDownloadUrl);RuntimePayloadSize=$(RuntimePayloadSize);RuntimePayloadHash=$(RuntimePayloadHash);ApplicationIcon=$(ApplicationIcon)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Bal.wixext" Version="6.0.2" />
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="6.0.2" />
+  </ItemGroup>
+</Project>

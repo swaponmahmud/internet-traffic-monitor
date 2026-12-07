@@ -1,0 +1,228 @@
+<Window x:Class="CloudCoreSipClient.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CloudCore SIP Client" Icon="Assets/CloudCoreSipClient.ico" Width="790" Height="680" MinWidth="680" MinHeight="500"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource AppBackground}"
+        Loaded="Window_Loaded" Closing="Window_Closing">
+    <Grid Margin="28,22,28,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,22" LastChildFill="True">
+            <Button Content="_About" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="78"
+                    AutomationProperties.AutomationId="OpenAbout" Click="About_Click" />
+            <Button x:Name="SettingsButton" DockPanel.Dock="Right" VerticalAlignment="Center"
+                    Margin="0,0,8,0" ToolTip="Show SIP settings" AutomationProperties.Name="SIP settings"
+                    AutomationProperties.AutomationId="SipSettingsToggle" Click="Settings_Click">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="⚙" FontSize="16" FontFamily="Segoe UI Symbol" VerticalAlignment="Center" />
+                    <TextBlock Text="Settings" Margin="6,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Border x:Name="ConnectionBadge" DockPanel.Dock="Right" VerticalAlignment="Center"
+                    Margin="0,0,12,0" Padding="12,6" CornerRadius="12"
+                    Background="{StaticResource ConnectionNeutral}">
+                <TextBlock x:Name="RegistrationStatus" Text="Offline" FontWeight="SemiBold"
+                           Foreground="{StaticResource MutedText}" AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="SipConnectionStatus" />
+            </Border>
+            <TextBlock Text="CloudCore SIP Client" FontSize="27" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <UniformGrid x:Name="MainNavigation" Grid.Row="1" Columns="3" MaxWidth="520" Margin="0,0,0,14">
+            <Button x:Name="DialerNavigationButton" Content="_Dial pad" Margin="0,0,4,0"
+                    Tag="Dialer" Click="Navigation_Click" />
+            <Button x:Name="HistoryNavigationButton" Content="Call _history" Margin="4,0,4,0"
+                    Tag="CallHistory" Click="Navigation_Click" />
+            <Button x:Name="ContactsNavigationButton" Content="_Contacts" Margin="4,0,0,0"
+                    Tag="Contacts" Click="Navigation_Click" />
+        </UniformGrid>
+
+        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <Border x:Name="SipSettingsPanel" Style="{StaticResource Card}" MaxWidth="430"
+                        VerticalAlignment="Top" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="SIP settings" FontSize="20" FontWeight="SemiBold" />
+                        <StackPanel x:Name="AccountFields">
+                            <Label Content="SIP _server" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=ServerInput}" />
+                            <TextBox x:Name="ServerInput" MaxLength="255" />
+                            <TextBlock Margin="0,4,0,0" Foreground="{StaticResource MutedText}" Text="Domain or IP, with an optional port." TextWrapping="Wrap" />
+
+                            <Label Content="_Username or extension" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=UsernameInput}" />
+                            <TextBox x:Name="UsernameInput" MaxLength="128" />
+
+                            <Label Content="_Password" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=PasswordInput}" />
+                            <PasswordBox x:Name="PasswordInput" MaxLength="256" />
+
+                            <Label Content="_Authentication username (optional)" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=AuthUsernameInput}" />
+                            <TextBox x:Name="AuthUsernameInput" MaxLength="128" />
+
+                            <Label Content="_Transport" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=TransportInput}" />
+                            <ComboBox x:Name="TransportInput" SelectedIndex="0">
+                                <ComboBoxItem Content="UDP" />
+                                <ComboBoxItem Content="TCP" />
+                                <ComboBoxItem Content="TLS" />
+                            </ComboBox>
+
+                            <CheckBox x:Name="RememberPasswordInput" Content="Remember password on this PC" Margin="0,13,0,0" />
+                        </StackPanel>
+                        <Button x:Name="ConnectionButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left"
+                                Margin="0,17,0,0" Content="_Connect" Click="Connection_Click" />
+                        <TextBlock x:Name="AccountNotice" TextWrapping="Wrap" Margin="0,11,0,0" Foreground="{StaticResource Danger}" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="DialerPanel" Style="{StaticResource Card}" MaxWidth="430" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Voice call" FontSize="20" FontWeight="SemiBold" />
+                        <Border Margin="0,15,0,2" Padding="14,11" Background="{StaticResource AppBackground}" CornerRadius="6">
+                            <DockPanel>
+                                <TextBlock x:Name="CallDuration" DockPanel.Dock="Right" Text="00:00" Margin="12,0,0,0"
+                                           VerticalAlignment="Center" FontFamily="Consolas" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Primary}" Visibility="Collapsed"
+                                           AutomationProperties.AutomationId="ActiveCallDuration" />
+                                <StackPanel>
+                                    <TextBlock x:Name="CallStatus" Text="No active call" FontSize="16" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="PeerText" TextWrapping="Wrap" Foreground="{StaticResource MutedText}"
+                                               AutomationProperties.AutomationId="ActiveCallPeer" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <StackPanel x:Name="DialEntryPanel">
+                            <Label Content="_Number or SIP address" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=DestinationInput}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="DestinationInput" MaxLength="256" TextChanged="Destination_TextChanged"
+                                         KeyDown="Destination_KeyDown" IsEnabled="False" />
+                                <Button x:Name="BackspaceButton" Grid.Column="1" Margin="6,0,0,0" Content="⌫"
+                                        FontFamily="Segoe UI Symbol" FontSize="17" ToolTip="Backspace"
+                                        AutomationProperties.Name="Delete last character"
+                                        Command="{x:Static EditingCommands.Backspace}" CommandTarget="{Binding ElementName=DestinationInput}"
+                                        IsEnabled="{Binding IsEnabled, ElementName=DestinationInput}" />
+                            </Grid>
+                            <UniformGrid x:Name="DialPad" Columns="3" Rows="4" Margin="0,10,-6,-6"
+                                         IsEnabled="{Binding IsEnabled, ElementName=DestinationInput}" Button.Click="DialPad_Click">
+                                <UniformGrid.Resources>
+                                    <Style TargetType="Button" BasedOn="{StaticResource DialKey}" />
+                                </UniformGrid.Resources>
+                                <Button Content="1" />
+                                <Button Content="2" />
+                                <Button Content="3" />
+                                <Button Content="4" />
+                                <Button Content="5" />
+                                <Button Content="6" />
+                                <Button Content="7" />
+                                <Button Content="8" />
+                                <Button Content="9" />
+                                <Button Content="*" AutomationProperties.Name="Star" />
+                                <Button Content="0" />
+                                <Button Content="#" AutomationProperties.Name="Hash" />
+                            </UniformGrid>
+                        </StackPanel>
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button x:Name="DialButton" Style="{StaticResource PrimaryButton}" Content="Call"
+                                    IsEnabled="False" Click="Dial_Click" Margin="0,0,8,6" MinWidth="75" />
+                            <Button x:Name="AnswerButton" Style="{StaticResource PrimaryButton}" Content="_Answer"
+                                    Visibility="Collapsed" Click="Answer_Click" Margin="0,0,8,6" />
+                            <Button x:Name="EndButton" Style="{StaticResource DangerButton}" Content="_End call"
+                                    Visibility="Collapsed" Click="End_Click" Margin="0,0,0,6" />
+                        </WrapPanel>
+                        <TextBlock x:Name="CallNotice" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedText}"
+                                   Text="Open Settings to connect your SIP account." />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="CallHistoryPanel" Style="{StaticResource Card}" MaxWidth="580"
+                        VerticalAlignment="Top" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Call history" FontSize="20" FontWeight="SemiBold" />
+                        <Grid Margin="0,14,0,0">
+                            <ListBox x:Name="CallHistoryList" Style="{StaticResource DirectoryList}"
+                                     AutomationProperties.Name="Call history" SelectionChanged="CallHistorySelection_Changed">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Peer}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Kind}" FontSize="12" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding StartedAt, StringFormat={}{0:g}}"
+                                                       Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock x:Name="HistoryEmptyText" Text="No calls yet." Foreground="{StaticResource MutedText}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        </Grid>
+                        <Button x:Name="HistoryDialButton" Content="_Use number" HorizontalAlignment="Left" Margin="0,14,0,0"
+                                IsEnabled="False" Click="HistoryDial_Click" />
+                        <TextBlock x:Name="HistoryNotice" Margin="0,8,0,0" Foreground="{StaticResource Danger}"
+                                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="ContactsPanel" Style="{StaticResource Card}" MaxWidth="580"
+                        VerticalAlignment="Top" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="_Add contact" Style="{StaticResource PrimaryButton}"
+                                    Click="AddContact_Click" />
+                            <TextBlock Text="Contacts" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Border x:Name="ContactEditor" Visibility="Collapsed" Margin="0,14,0,0" Padding="14"
+                                Background="{StaticResource AppBackground}" CornerRadius="6">
+                            <StackPanel>
+                                <Label Content="_Name" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"
+                                       Target="{Binding ElementName=ContactNameInput}" />
+                                <TextBox x:Name="ContactNameInput" MaxLength="100" />
+                                <Label Content="Number or SIP a_ddress" Style="{StaticResource FieldLabel}"
+                                       Target="{Binding ElementName=ContactDestinationInput}" />
+                                <TextBox x:Name="ContactDestinationInput" MaxLength="256" />
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Content="_Save" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="SaveContact_Click" />
+                                    <Button Content="Cancel" Click="CancelContactEdit_Click" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Grid Margin="0,14,0,0">
+                            <ListBox x:Name="ContactsList" Style="{StaticResource DirectoryList}" AutomationProperties.Name="Contacts"
+                                     SelectionChanged="ContactsSelection_Changed">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Destination}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock x:Name="ContactsEmptyText" Text="No contacts yet." Foreground="{StaticResource MutedText}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        </Grid>
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button x:Name="ContactDialButton" Content="_Use number" Margin="0,0,8,4"
+                                    IsEnabled="False" Click="ContactDial_Click" />
+                            <Button x:Name="ContactEditButton" Content="_Edit" Margin="0,0,8,4"
+                                    IsEnabled="False" Click="EditContact_Click" />
+                            <Button x:Name="ContactDeleteButton" Content="De_lete" Margin="0,0,0,4"
+                                    IsEnabled="False" Click="DeleteContact_Click" />
+                        </WrapPanel>
+                        <TextBlock x:Name="ContactsNotice" Margin="0,4,0,0" Foreground="{StaticResource Danger}"
+                                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Window>

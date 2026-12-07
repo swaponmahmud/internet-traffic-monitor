@@ -1,0 +1,14 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>CloudCoreSipClient-$(ReleaseVersion)-x64</OutputName>
+    <OutputType>Package</OutputType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);ReleaseVersion=$(ReleaseVersion);PublisherName=$(PublisherName);ProductName=$(ProductName);DesktopRuntimeMinimum=$(DesktopRuntimeMinimum);CoreRuntimeMinimum=$(CoreRuntimeMinimum);ApplicationIcon=$(ApplicationIcon)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Package.wxs" />
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="6.0.2" />
+    <BindPath Include="$(AppPayloadDirectory)" BindName="App" />
+  </ItemGroup>
+</Project>

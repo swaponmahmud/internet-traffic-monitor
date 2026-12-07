@@ -1,0 +1,25 @@
+<Project>
+  <PropertyGroup>
+    <BaresipPayloadDirectory Condition="'$(BaresipPayloadDirectory)' == ''">$(MSBuildThisFileDirectory)payload\win-x64</BaresipPayloadDirectory>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(BaresipPayloadDirectory)\baresip.exe')">
+    <Content Include="$(BaresipPayloadDirectory)\baresip.exe;$(BaresipPayloadDirectory)\sounds\*.wav;$(BaresipPayloadDirectory)\licenses\*">
+      <Link>Engine\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Update="$(BaresipPayloadDirectory)\sounds\*.wav" Link="Engine\sounds\%(Filename)%(Extension)" />
+    <Content Update="$(BaresipPayloadDirectory)\licenses\*" Link="Engine\licenses\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="RequireBaresipPayload" BeforeTargets="PrepareForPublish">
+    <Error Condition="!Exists('$(BaresipPayloadDirectory)\baresip.exe')
+        Or !Exists('$(BaresipPayloadDirectory)\sounds\ring.wav')
+        Or !Exists('$(BaresipPayloadDirectory)\sounds\ringback.wav')
+        Or !Exists('$(BaresipPayloadDirectory)\licenses\Baresip.txt')
+        Or !Exists('$(BaresipPayloadDirectory)\licenses\libre.txt')
+        Or !Exists('$(BaresipPayloadDirectory)\licenses\LibreSSL.txt')"
+        Text="The native Baresip payload is incomplete. Run Native\Get-Baresip.ps1 before publishing CloudCore SIP Client." />
+  </Target>
+</Project>

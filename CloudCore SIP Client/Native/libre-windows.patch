@@ -1,0 +1,30 @@
+--- a/src/tls/openssl/tls.c
++++ b/src/tls/openssl/tls.c
+@@ -4,5 +4,12 @@
+  * Copyright (C) 2010 Creytiv.com
+  */
++
++/* Keep the Winsdk certificate encoding macros separate from LibreSSL types. */
++#ifdef WIN32
++#ifndef WINCRYPT_USE_SYMBOL_PREFIX
++#define WINCRYPT_USE_SYMBOL_PREFIX
++#endif
++#endif
+ #include <string.h>
+ #include <openssl/ssl.h>
+ #include <openssl/err.h>
+--- a/src/tls/openssl/sni.c
++++ b/src/tls/openssl/sni.c
+@@ -4,5 +4,12 @@
+  * Copyright (C) 2022 Commend.com - c.spielberger@commend.com
+  */
++
++/* Keep the Winsdk certificate encoding macros separate from LibreSSL types. */
++#ifdef WIN32
++#ifndef WINCRYPT_USE_SYMBOL_PREFIX
++#define WINCRYPT_USE_SYMBOL_PREFIX
++#endif
++#endif
+ #include <openssl/tls1.h>
+ #include <string.h>
+ #include <openssl/err.h>
