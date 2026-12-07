@@ -1,0 +1,68 @@
+diff --git a/modules/ctrl_tcp/ctrl_tcp.c b/modules/ctrl_tcp/ctrl_tcp.c
+--- a/modules/ctrl_tcp/ctrl_tcp.c
++++ b/modules/ctrl_tcp/ctrl_tcp.c
+@@ -181,6 +181,35 @@
+ 	return difference == 0;
+ }
+ 
+ 
++static int cloudcore_register(const char *address, const struct odict *request)
++{
++	const char *username = odict_string(request, "auth_user");
++	const char *password = odict_string(request, "auth_pass");
++	struct ua *ua = NULL;
++	int err;
++
++	if (!str_isset(address) || !password)
++		return EINVAL;
++	if (!list_isempty(uag_list()))
++		return EALREADY;
++
++	err = ua_alloc(&ua, address);
++	if (err)
++		return err;
++
++	if (str_isset(username))
++		err = account_set_auth_user(ua_account(ua), username);
++	if (!err)
++		err = account_set_auth_pass(ua_account(ua), password);
++	if (!err)
++		err = ua_register(ua);
++	if (err)
++		mem_deref(ua);
++
++	return err;
++}
++
++
+ static bool command_handler(struct mbuf *mb, void *arg)
+ {
+@@ -188,10 +217,14 @@
+ 	resp->pos = NETSTRING_HEADER_SIZE;
+ 
+-	/* Relay message to long commands */
+-	err = cmd_process_long(baresip_commands(),
+-			       buf,
+-			       str_len(buf),
+-			       &pf, NULL);
++	if (!str_cmp(cmd, "cloudcore-register"))
++		err = cloudcore_register(prm, od);
++	else if (!str_cmp(cmd, "cloudcore-quit"))
++		err = 0;
++	else if (!str_cmp(cmd, "dial") && uag_call_count())
++		err = EBUSY;
++	else
++		err = cmd_process_long(baresip_commands(), buf, str_len(buf),
++				       &pf, NULL);
+ 	if (err) {
+ 		warning("ctrl_tcp: error processing command (%m)\n", err);
+ 	}
+@@ -204,6 +237,8 @@
+ 	err = tcp_send(st->tc, resp);
+ 	if (err) {
+ 		warning("ctrl_tcp: failed to send the response (%m)\n", err);
+ 	}
++	if (!str_cmp(cmd, "cloudcore-quit"))
++		ua_stop_all(false);
+ 
+  out:
