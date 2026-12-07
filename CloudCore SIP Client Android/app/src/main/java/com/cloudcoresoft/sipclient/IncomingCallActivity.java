@@ -1,7 +1,6 @@
 package com.cloudcoresoft.sipclient;
 
 import android.app.Activity;
-import android.app.KeyguardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -114,12 +113,6 @@ public final class IncomingCallActivity extends Activity {
         super.onStop();
     }
 
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && service != null && status != null) render(status);
-    }
-
     private void readCallIntent(Intent intent) {
         Uri data = intent.getData();
         token = data == null ? null : data.getSchemeSpecificPart();
@@ -165,7 +158,7 @@ public final class IncomingCallActivity extends Activity {
         content.addView(callIcon, iconLayout);
         state = label("Incoming SIP call", 26, true);
         content.addView(state);
-        caller = label("", 23, false);
+        caller = label("", 28, true);
         content.addView(caller);
         elapsed = label("", 20, false);
         content.addView(elapsed);
@@ -195,10 +188,7 @@ public final class IncomingCallActivity extends Activity {
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setVolumeControlStream(connected ? AudioManager.STREAM_VOICE_CALL : AudioManager.STREAM_RING);
         state.setText(connected ? "Call in progress" : "Incoming SIP call");
-        KeyguardManager keyguard = getSystemService(KeyguardManager.class);
-        boolean showNumber = next.peer != null && (keyguard == null || !keyguard.isDeviceLocked());
-        caller.setText(showNumber ? next.peer : "");
-        caller.setVisibility(showNumber ? View.VISIBLE : View.GONE);
+        caller.setText(next.peer == null ? "Unknown number" : next.peer);
         answer.setVisibility(connected ? View.GONE : View.VISIBLE);
         end.setText(connected ? "End call" : "Decline");
         speaker.setVisibility(connected ? View.VISIBLE : View.GONE);
