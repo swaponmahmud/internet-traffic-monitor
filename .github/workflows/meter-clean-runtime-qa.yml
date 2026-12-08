@@ -20,6 +20,15 @@ jobs:
       - name: Remove the x64 prerequisite from this disposable test VM
         shell: powershell
         run: |
+          New-Item -ItemType Directory -Path ./test-logs -Force | Out-Null
+          $runtime = Join-Path $env:RUNNER_TEMP 'microsoft-desktop-runtime.exe'
+          $url = 'https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-x64.exe'
+          Invoke-WebRequest -UseBasicParsing $url -OutFile $runtime
+          $expected = 'F838960962172F1A769C49FA600E6F60F56F8D08A28E3CB878890FFC2E3A7A2E1B65697588E23EFA767B8B8E8523EC01F55E875120507DDE16D9A0869102DAB3'
+          if ((Get-FileHash -Algorithm SHA512 -LiteralPath $runtime).Hash -ne $expected) { throw 'Unexpected Microsoft runtime payload.' }
+          $uninstallLog = Join-Path (Resolve-Path ./test-logs).Path 'existing-runtime-uninstall.log'
+          $uninstall = Start-Process $runtime -ArgumentList '/uninstall','/quiet','/norestart','/log',$uninstallLog -PassThru -Wait -WindowStyle Hidden
+          if ($uninstall.ExitCode -ne 0) { throw "Runtime bundle uninstall returned $($uninstall.ExitCode)." }
           # ProductCode from the signed .NET Desktop Runtime 10.0.15 x64 installer.
           $desktopMsi = '{888E927F-F300-4F16-882A-B9A04F9513FB}'
           $process = Start-Process msiexec.exe -ArgumentList '/x',$desktopMsi,'ALLOWMSIINSTALL=True','/qn','/norestart' -PassThru -Wait -WindowStyle Hidden
@@ -41,6 +50,14 @@ jobs:
           $setup = (Get-Item ./installers/CloudCoreInternetMeter-Setup-*.exe).FullName
           $offline = (Get-Item ./installers/CloudCoreInternetMeter-Offline-*.msi).FullName
           ./Installer/Verify-MeterInstaller.ps1 -Setup $setup -OfflineMsi $offline -LogDirectory ./test-logs -RequireRuntimeAbsent
+      - name: Save runtime installation details
+        if: always()
+        shell: powershell
+        run: |
+          $prereqLogs = @(Get-ChildItem -LiteralPath $env:TEMP,(Join-Path $env:WINDIR 'Temp') -Filter 'Microsoft_Windows_Desktop_Runtime_10.0.15*.log' -File -ErrorAction SilentlyContinue)
+          foreach ($log in $prereqLogs) { Copy-Item -LiteralPath $log.FullName -Destination ./test-logs -Force }
+          $dotnet = Join-Path $env:ProgramFiles 'dotnet\x64\dotnet.exe'
+          if (Test-Path -LiteralPath $dotnet) { & $dotnet --list-runtimes }
       - uses: actions/upload-artifact@v6
         if: always()
         with:
