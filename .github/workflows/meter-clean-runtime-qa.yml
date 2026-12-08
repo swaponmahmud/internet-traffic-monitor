@@ -2,13 +2,13 @@ name: Internet Meter clean Desktop Runtime verification
 on:
   push:
     branches:
-      - verify/meter-1.1.5-clean-runtime
+      - verify/meter-1.1.5-clean-native-x64
 permissions:
   contents: read
   actions: read
 jobs:
-  windows-11-clean-runtime:
-    runs-on: windows-11-arm
+  windows-native-x64-clean-runtime:
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
@@ -34,11 +34,11 @@ jobs:
           $process = Start-Process msiexec.exe -ArgumentList '/x',$desktopMsi,'ALLOWMSIINSTALL=True','/qn','/norestart' -PassThru -Wait -WindowStyle Hidden
           if ($process.ExitCode -notin 0,1605) { throw "Desktop Runtime MSI removal returned $($process.ExitCode)." }
           # The image can also contain a ZIP-based copy of the x64 SDK with its own Desktop Runtime.
-          $dotnetRoot = Join-Path $env:ProgramFiles 'dotnet\x64'
+          $dotnetRoot = Join-Path $env:ProgramFiles 'dotnet'
           $desktop = Join-Path $dotnetRoot 'shared\Microsoft.WindowsDesktop.App\10.0.15'
           if (Test-Path -LiteralPath $desktop -PathType Container) {
             $checked = (Resolve-Path -LiteralPath $desktop).Path
-            $expected = Join-Path $env:ProgramFiles 'dotnet\x64\shared\Microsoft.WindowsDesktop.App\10.0.15'
+            $expected = Join-Path $env:ProgramFiles 'dotnet\shared\Microsoft.WindowsDesktop.App\10.0.15'
             if ($checked -ne $expected) { throw 'Unexpected x64 runtime path.' }
             Move-Item -LiteralPath $checked -Destination (Join-Path $env:RUNNER_TEMP 'desktop-runtime-from-image')
           }
@@ -56,7 +56,7 @@ jobs:
         run: |
           $prereqLogs = @(Get-ChildItem -LiteralPath $env:TEMP,(Join-Path $env:WINDIR 'Temp') -Filter 'Microsoft_Windows_Desktop_Runtime_10.0.15*.log' -File -ErrorAction SilentlyContinue)
           foreach ($log in $prereqLogs) { Copy-Item -LiteralPath $log.FullName -Destination ./test-logs -Force }
-          $dotnet = Join-Path $env:ProgramFiles 'dotnet\x64\dotnet.exe'
+          $dotnet = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
           if (Test-Path -LiteralPath $dotnet) { & $dotnet --list-runtimes }
       - uses: actions/upload-artifact@v6
         if: always()
