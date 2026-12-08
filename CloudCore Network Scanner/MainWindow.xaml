@@ -1,0 +1,181 @@
+<Window x:Class="CloudCoreNetworkScanner.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:scanner="clr-namespace:CloudCoreNetworkScanner.Scanner"
+        Icon="Assets/CloudCoreIPPortScanner.ico" Width="1000" Height="720" MinWidth="760" MinHeight="550"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14"
+        Foreground="{StaticResource InkBrush}" Background="{StaticResource WindowBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,0,1" Padding="24,16">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="CheckUpdatesButton" Content="Check for _updates" Click="CheckForUpdates"
+                            Padding="12,7" Margin="0,0,8,0" />
+                    <Button Content="_About" Click="ShowAbout" Padding="16,7" />
+                </StackPanel>
+                <Image DockPanel.Dock="Left" Source="Assets/CloudCoreIPPortScanner.png" Width="36" Height="36"
+                       VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBlock x:Name="ProductTitle" FontSize="25" FontWeight="SemiBold"
+                           VerticalAlignment="Center" Margin="0,0,20,0" />
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="UpdateBanner" Grid.Row="1" Visibility="Collapsed" Style="{StaticResource Card}"
+                Margin="24,12,24,0" Padding="14,9">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="ReleaseButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="12,0,0,0"
+                        Content="View GitHub release" Click="OpenRelease" Padding="10,4" />
+                <TextBlock x:Name="UpdateMessage" TextWrapping="Wrap" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="2" Margin="24,20,24,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="17" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid x:Name="InputsPanel">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.25*" />
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="104" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <Label Content="_IPv4 targets" Target="{Binding ElementName=TargetsInput}"
+                                   Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="TargetsInput"
+                                     AutomationProperties.HelpText="Enter a public or private IPv4 address, CIDR block, or inclusive range." />
+                            <TextBlock Text="Public or private IPv4. E.g. 192.168.1.0/24"
+                                       Style="{StaticResource FieldHint}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <Label Content="_TCP ports" Target="{Binding ElementName=PortsInput}"
+                                   Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="PortsInput" Text="22,80,443,445,3389"
+                                     AutomationProperties.HelpText="Use commas to separate numbers and hyphens for inclusive ranges." />
+                            <TextBlock Text="For TCP scans only. E.g. 22,80,443,8000-8010" Style="{StaticResource FieldHint}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="4">
+                            <Label Content="Timeo_ut (ms)" Target="{Binding ElementName=TimeoutInput}"
+                                   Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="TimeoutInput" Text="600"
+                                     AutomationProperties.HelpText="Milliseconds to wait for each ping or TCP connection." />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="0,15,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel x:Name="ScanActions" Orientation="Horizontal">
+                            <Button x:Name="ScanIpsButton" Content="_Scan IPs" Click="StartScan"
+                                    Tag="{x:Static scanner:ScanMode.Ping}"
+                                    AutomationProperties.HelpText="Ping the IP addresses without checking TCP ports."
+                                    MinWidth="110" IsDefault="True" Style="{StaticResource PrimaryButton}" />
+                            <Button x:Name="ScanTcpButton" Content="Scan TCP _ports" Click="StartScan"
+                                    Tag="{x:Static scanner:ScanMode.Tcp}" Margin="8,0,0,0" />
+                            <Button x:Name="ScanCombinedButton" Content="Scan IPs a_nd ports" Click="StartScan"
+                                    Tag="{x:Static scanner:ScanMode.PingAndTcp}" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1" x:Name="CancelButton" Content="_Cancel scan" Click="CancelScan"
+                                MinWidth="110" Margin="12,0,0,0" IsEnabled="False" />
+                    </Grid>
+
+                    <TextBlock x:Name="ValidationMessage" Grid.Row="2" Visibility="Collapsed"
+                               Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,10,0,0" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0,14,0,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Margin="16,0,16,10" LastChildFill="True">
+                        <TextBlock x:Name="ScanStatus" DockPanel.Dock="Right" Text="Ready to scan"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
+                                   Margin="12,0,0,0" />
+                        <TextBlock x:Name="ResultsTitle" Text="IP scan results" FontSize="19" FontWeight="SemiBold" />
+                    </DockPanel>
+
+                    <ProgressBar x:Name="ScanProgress" Grid.Row="1" Height="4" Minimum="0" Maximum="1"
+                                 Margin="16,0,16,12" Foreground="{StaticResource AccentBrush}"
+                                 Background="{StaticResource WindowBrush}" BorderThickness="0"
+                                 AutomationProperties.Name="Scan progress" />
+
+                    <Grid Grid.Row="2">
+                        <DataGrid x:Name="ResultsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                                  CanUserReorderColumns="False" HeadersVisibility="Column" ClipboardCopyMode="IncludeHeader"
+                                  Background="{StaticResource CardBrush}" RowBackground="{StaticResource CardBrush}"
+                                  AlternatingRowBackground="#F4F8FA" AlternationCount="2"
+                                  BorderThickness="0" HorizontalGridLinesBrush="#E8EFF4" GridLinesVisibility="Horizontal"
+                                  RowHeight="35" ColumnHeaderHeight="31" EnableColumnVirtualization="True"
+                                  AutomationProperties.Name="Scan results">
+                            <DataGrid.Resources>
+                                <Style TargetType="DataGridColumnHeader">
+                                    <Setter Property="Background" Value="{StaticResource WindowBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                                    <Setter Property="Padding" Value="16,0,8,0" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                    <Setter Property="FontSize" Value="12" />
+                                </Style>
+                                <Style TargetType="TextBlock" x:Key="ResultCell">
+                                    <Setter Property="Margin" Value="15,0,8,0" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                </Style>
+                                <Style TargetType="TextBlock" x:Key="PortsCell" BasedOn="{StaticResource ResultCell}">
+                                    <Setter Property="ToolTip" Value="{Binding OpenPorts}" />
+                                </Style>
+                            </DataGrid.Resources>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="IP address" Width="1.05*" MinWidth="135"
+                                                    Binding="{Binding Address}" SortMemberPath="AddressSortKey"
+                                                    ElementStyle="{StaticResource ResultCell}" />
+                                <DataGridTextColumn x:Name="PingColumn" Header="Ping response" Width="0.9*" MinWidth="130"
+                                                    Binding="{Binding PingStatus}"
+                                                    ElementStyle="{StaticResource ResultCell}" />
+                                <DataGridTextColumn x:Name="OpenPortsColumn" Header="Open TCP ports" Width="2.1*" MinWidth="154"
+                                                    Visibility="Collapsed"
+                                                    Binding="{Binding OpenPorts}" CanUserSort="False"
+                                                    ElementStyle="{StaticResource PortsCell}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock x:Name="EmptyResults" Text="Start a scan to see results here."
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <Company>CloudCoreSoft</Company>
+    <Publisher>$(Company)</Publisher>
+    <Manufacturer>$(Company)</Manufacturer>
+    <Authors>$(Company)</Authors>
+    <Product>CloudCore IP &amp; Port Scanner</Product>
+    <Version>1.2.0</Version>
+    <InstallFolderName>CloudCore Network Scanner</InstallFolderName>
+    <InstallerFileName>CloudCoreIPPortScannerSetup.exe</InstallerFileName>
+    <ProductIconPath>$(MSBuildThisFileDirectory)Assets\CloudCoreIPPortScanner.ico</ProductIconPath>
+    <ProductWebsite>https://cloudcoresoft.com/</ProductWebsite>
+    <MinimumDesktopRuntime>10.0.0</MinimumDesktopRuntime>
+  </PropertyGroup>
+</Project>

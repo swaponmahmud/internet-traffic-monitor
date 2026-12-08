@@ -1,0 +1,31 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Bundle Id="CloudCoreSoft.CloudCoreNetworkScanner.Setup" Name="$(var.Product)"
+          Manufacturer="$(var.Company)" Version="$(var.Version)" DisableModify="yes"
+          AboutUrl="$(var.ProductWebsite)" HelpUrl="$(var.ProductWebsite)" Compressed="yes"
+          IconSourceFile="$(var.ProductIconPath)">
+    <bal:Condition Condition="NativeMachine = 34404 AND VersionNT &gt;= v10.0 AND NTProductType = 1"
+                   Message="Install $(var.Product) on an x64 PC running Windows 10 or Windows 11." />
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" SuppressOptionsUI="yes"
+          ShowVersion="yes" LaunchTarget="[ProgramFiles64Folder]$(var.Company)\$(var.InstallFolderName)\CloudCoreNetworkScanner.exe" />
+    </BootstrapperApplication>
+
+    <netfx:DotNetCoreSearch Id="FindDesktopRuntime" Variable="DesktopRuntimeVersion"
+                           RuntimeType="desktop" Platform="x64" MajorVersion="10" />
+    <netfx:DotNetCoreSearch Id="FindCoreRuntime" Variable="CoreRuntimeVersion"
+                           RuntimeType="core" Platform="x64" MajorVersion="10" />
+
+    <Chain>
+      <!-- The installed Desktop framework also needs Core at its own patch level or later. -->
+      <ExePackage Id="MicrosoftDesktopRuntime" DisplayName="Microsoft .NET Desktop Runtime 10 (x64)"
+                  DetectCondition="DesktopRuntimeVersion &gt;= v$(var.RuntimeMinimum) AND DesktopRuntimeVersion &lt; v10.1.0 AND CoreRuntimeVersion &gt;= DesktopRuntimeVersion AND CoreRuntimeVersion &lt; v10.1.0"
+                  InstallArguments="/install /quiet /norestart" PerMachine="yes" Permanent="yes" Vital="yes" Cache="remove">
+        <ExePackagePayload Name="$(var.RuntimeFileName)" DownloadUrl="$(var.RuntimeDownloadUrl)"
+                           Size="$(var.RuntimePayloadSize)" Hash="$(var.RuntimePayloadHash)" />
+      </ExePackage>
+      <MsiPackage Id="CloudCoreNetworkScanner" SourceFile="$(var.AppInstaller)" Visible="no" Vital="yes" />
+    </Chain>
+  </Bundle>
+</Wix>

@@ -1,0 +1,49 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Package Name="$(var.Product)" Manufacturer="$(var.Company)" Version="$(var.Version)"
+           UpgradeCode="D53BAE17-5EBF-4C3D-AEA7-222803CB73BF" Scope="perMachine" Compressed="yes">
+    <SummaryInformation Description="$(var.Product) x64 installer" Manufacturer="$(var.Company)" />
+    <Property Id="ARPCONTACT" Value="$(var.Company)" />
+    <Property Id="ARPURLINFOABOUT" Value="$(var.ProductWebsite)" />
+    <Property Id="ARPHELPLINK" Value="$(var.ProductWebsite)" />
+    <Icon Id="ScannerShortcut.exe" SourceFile="!(bindpath.App)CloudCoreNetworkScanner.exe" />
+    <Property Id="ARPPRODUCTICON" Value="ScannerShortcut.exe" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of $(var.Product) is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <netfx:DotNetCompatibilityCheck Property="SCANNERDESKTOPRUNTIME" RuntimeType="desktop"
+                                   Platform="x64" Version="$(var.RuntimeMinimum)" RollForward="latestPatch" />
+    <netfx:DotNetCompatibilityCheck Property="SCANNERCORERUNTIME" RuntimeType="core"
+                                   Platform="x64" Version="$(var.RuntimeMinimum)" RollForward="latestPatch" />
+    <Launch Condition='Installed OR (SCANNERDESKTOPRUNTIME = "0" AND SCANNERCORERUNTIME = "0")'
+            Message="Microsoft .NET Desktop Runtime 10 (x64) is required. Reopen the application setup to install it and retry." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="CloudCoreSoftFolder" Name="$(var.Company)">
+        <Directory Id="ScannerFolder" Name="$(var.InstallFolderName)" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="NetworkScanner" Title="$(var.Product)" Level="1">
+      <ComponentGroupRef Id="ScannerPayload" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="ScannerPayload" Directory="ScannerFolder">
+      <Files Include="!(bindpath.App)**">
+        <Exclude Files="!(bindpath.App)CloudCoreNetworkScanner.exe" />
+      </Files>
+      <Component Guid="*" Bitness="always64">
+        <File Id="ScannerExecutable" Name="CloudCoreNetworkScanner.exe"
+              Source="!(bindpath.App)CloudCoreNetworkScanner.exe" KeyPath="yes">
+          <Shortcut Id="ScannerStartMenu" Directory="ProgramMenuFolder" Name="$(var.Product)"
+                    Description="Check IPv4 devices and open TCP ports" WorkingDirectory="ScannerFolder" Advertise="yes"
+                    Icon="ScannerShortcut.exe" />
+        </File>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

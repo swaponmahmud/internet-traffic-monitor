@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>CloudCoreNetworkScanner</AssemblyName>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <SelfContained>false</SelfContained>
+    <RollForward>LatestPatch</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Description>Check IPv4 hosts and open TCP ports.</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>$(ProductIconPath)</ApplicationIcon>
+    <AssemblyTitle>$(Product)</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Website" Value="$(ProductWebsite)" />
+    <Resource Include="Assets\CloudCoreIPPortScanner.ico;Assets\CloudCoreIPPortScanner.png" />
+    <Compile Remove="Smoke\**\*.cs;Packaging\**\*.cs" />
+  </ItemGroup>
+</Project>

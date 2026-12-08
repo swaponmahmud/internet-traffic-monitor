@@ -1,0 +1,34 @@
+<Window x:Class="CloudCoreNetworkScanner.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="Assets/CloudCoreIPPortScanner.ico" Width="440" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        FontFamily="Segoe UI" FontSize="14" Foreground="{StaticResource InkBrush}"
+        Background="{StaticResource CardBrush}" UseLayoutRounding="True">
+    <Grid x:Name="AboutContent" Background="{StaticResource CardBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="22,19,22,21">
+            <DockPanel Margin="0,0,0,4">
+                <Image Source="Assets/CloudCoreIPPortScanner.png" Width="36" Height="36" Margin="0,0,10,0" />
+                <TextBlock x:Name="ProductText" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock x:Name="VersionText" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,18" />
+            <TextBlock x:Name="PublisherText" FontWeight="SemiBold" />
+            <TextBlock x:Name="WebsiteText" Margin="0,5,0,0">
+                <Hyperlink x:Name="WebsiteLink" Foreground="{StaticResource AccentBrush}"
+                           RequestNavigate="OpenWebsite"><Run x:Name="WebsiteLabel" /></Hyperlink>
+            </TextBlock>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource WindowBrush}" BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,1,0,0" Padding="22,11">
+            <Button Content="Close" MinWidth="84" HorizontalAlignment="Right" Click="CloseAbout"
+                    IsCancel="True" IsDefault="True" />
+        </Border>
+    </Grid>
+</Window>
