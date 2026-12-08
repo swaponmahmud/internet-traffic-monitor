@@ -1,9 +1,10 @@
 <Project Sdk="WixToolset.Sdk/6.0.2">
+  <Import Project="..\..\InternetTrafficMonitor.Core\Brand.props" />
   <PropertyGroup>
     <InstallerPlatform>x64</InstallerPlatform>
     <OutputType>Bundle</OutputType>
-    <OutputName>InternetTrafficMonitor-Setup-1.1.4-x64</OutputName>
-    <DefineConstants>$(DefineConstants);SlimInstaller=$(SlimInstaller)</DefineConstants>
+    <OutputName>CloudCoreInternetMeter-Setup-$(Version)-x64</OutputName>
+    <DefineConstants>$(DefineConstants);SlimInstaller=$(SlimInstaller);MonitorName=$(Product);MonitorPublisher=$(Company);MonitorVersion=$(Version)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WixToolset.Bal.wixext" Version="6.0.2" />

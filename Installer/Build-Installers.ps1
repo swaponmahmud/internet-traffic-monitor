@@ -19,7 +19,8 @@ $namespace = 'http://wixtoolset.org/schemas/v4/wxs'
 [xml]$product = Get-Content -LiteralPath $productSource -Raw
 $ns = [Xml.XmlNamespaceManager]::new($product.NameTable)
 $ns.AddNamespace('w', $namespace)
-$version = $product.SelectSingleNode('/w:Wix/w:Package', $ns).GetAttribute('Version')
+[xml]$brand = Get-Content -LiteralPath (Join-Path $root 'InternetTrafficMonitor.Core\Brand.props') -Raw
+$version = $brand.Project.PropertyGroup.Version
 $runtimeVersion = $product.SelectSingleNode('//*[local-name()="DotNetCompatibilityCheck"]').GetAttribute('Version')
 
 $artifacts = Join-Path $root 'artifacts'
@@ -105,12 +106,12 @@ function Build-Msi([string]$Mode, [string]$Source, [string]$App, [string]$Captur
 
 Build-Msi 'offline' $offlineSource $offlineApp $offlineCapture
 Build-Msi 'slim' $productSource $slimApp $slimCapture
-$offlineMsi = Join-Path $stage "offline-package\InternetTrafficMonitor-Offline-$version-x64.msi"
-$slimMsi = Join-Path $stage "slim-package\InternetTrafficMonitor-Slim-$version-x64.msi"
+$offlineMsi = Join-Path $stage "offline-package\CloudCoreInternetMeter-Offline-$version-x64.msi"
+$slimMsi = Join-Path $stage "slim-package\CloudCoreInternetMeter-Slim-$version-x64.msi"
 $bundleOutput = Join-Path $stage 'bundle'
 $bundleIntermediate = (Join-Path $stage 'bundle-obj') + '/'
 Invoke-DotNet @('build', $bundleProject, '-c', 'Release', '-o', $bundleOutput,
     "-p:SlimInstaller=$slimMsi", "-p:IntermediateOutputPath=$bundleIntermediate")
-$bundle = Join-Path $bundleOutput "InternetTrafficMonitor-Setup-$version-x64.exe"
+$bundle = Join-Path $bundleOutput "CloudCoreInternetMeter-Setup-$version-x64.exe"
 Copy-Item -LiteralPath $offlineMsi, $bundle -Destination $setup -Force
 Get-Item -LiteralPath (Join-Path $setup (Split-Path -Leaf $offlineMsi)), (Join-Path $setup (Split-Path -Leaf $bundle))

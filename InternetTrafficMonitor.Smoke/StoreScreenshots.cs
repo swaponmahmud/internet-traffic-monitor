@@ -105,10 +105,13 @@ internal static class StoreScreenshots
         host.RootVisual = surface;
 
         string[] files = ["01-Applications.png", "02-IP-Traffic.png", "03-Usage-History.png",
-            "04-Website-Blocking.png", "05-Website-Activity.png", "06-Adult-Filter-Blocks.png", "07-Application-Usage.png"];
+            "04-Website-Blocking.png", "05-Website-Activity.png", "06-Adult-Filter-Blocks.png", "07-Application-Usage.png",
+            "08-About.png"];
         for (int index = 0; index < files.Length; index++)
         {
-            if (index == 6)
+            if (index == 7)
+                views.SelectedItem = Find<TabItem>("AboutTab");
+            else if (index == 6)
                 views.SelectedItem = Find<TabItem>("AppUsageTab");
             else
                 views.SelectedIndex = Math.Min(index, 3);

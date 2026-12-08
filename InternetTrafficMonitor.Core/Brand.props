@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <Company>CloudCoreSoft</Company>
+    <Authors>$(Company)</Authors>
+    <Product>CloudCore Internet Meter</Product>
+    <AssemblyTitle>$(Product)</AssemblyTitle>
+    <Version>1.1.5</Version>
+  </PropertyGroup>
+</Project>

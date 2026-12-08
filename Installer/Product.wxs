@@ -1,21 +1,21 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
-  <Package Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft" Version="1.1.4"
+  <Package Name="$(var.MonitorName)" Manufacturer="$(var.MonitorPublisher)" Version="$(var.MonitorVersion)"
            UpgradeCode="97495E1A-0C7F-4650-8C17-C195666B51F9" Scope="perMachine" Compressed="yes">
-    <SummaryInformation Description="Internet Traffic Monitor x64 installer"/>
+    <SummaryInformation Description="$(var.MonitorName) x64 installer"/>
     <Icon Id="MonitorIcon.exe" SourceFile="!(bindpath.Brand)InternetTrafficMonitor.ico"/>
     <Property Id="ARPPRODUCTICON" Value="MonitorIcon.exe"/>
     <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
-                  DowngradeErrorMessage="A newer version of Internet Traffic Monitor is already installed."/>
+                  DowngradeErrorMessage="A newer version of $(var.MonitorName) is already installed."/>
     <MediaTemplate EmbedCab="yes"/>
     <?if $(var.SlimMsi) = true ?>
     <netfx:DotNetCompatibilityCheck Property="ITMDESKTOPRUNTIME" RuntimeType="desktop" Platform="x64"
                                    Version="10.0.15" RollForward="latestPatch"/>
     <Launch Condition='Installed OR ITMDESKTOPRUNTIME = "0"'
-            Message="Microsoft .NET Desktop Runtime 10.0.15 or newer (x64) is required. Run Internet Traffic Monitor Setup to install it."/>
+            Message="Microsoft .NET Desktop Runtime 10.0.15 or newer (x64) is required. Run $(var.MonitorName) Setup to install it."/>
     <?endif?>
     <Property Id="DefaultUIFont" Value="WixUI_Font_Normal"/>
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Internet Traffic Monitor"/>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open $(var.MonitorName)"/>
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1"/>
     <CustomAction Id="LaunchMonitor" FileRef="MonitorExecutable" ExeCommand=""
                   Execute="immediate" Return="asyncNoWait"/>
@@ -43,14 +43,14 @@
       <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999"/>
     </UI>
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="CloudCoreSoftFolder" Name="CloudCoreSoft">
-        <Directory Id="MonitorProgramFolder" Name="Internet Traffic Monitor">
+      <Directory Id="CloudCoreSoftFolder" Name="$(var.MonitorPublisher)">
+        <Directory Id="MonitorProgramFolder" Name="$(var.MonitorName)">
           <Directory Id="CaptureFolder" Name="Capture"/>
         </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder"/>
-    <Feature Id="Monitor" Title="Internet Traffic Monitor" Level="1">
+    <Feature Id="Monitor" Title="$(var.MonitorName)" Level="1">
       <ComponentGroupRef Id="DesktopFiles"/>
       <ComponentGroupRef Id="CaptureFiles"/>
     </Feature>
@@ -63,13 +63,13 @@
       <Component Id="DesktopExecutable" Guid="*">
         <File Id="MonitorExecutable" Name="InternetTrafficMonitor.exe"
               Source="!(bindpath.App)InternetTrafficMonitor.exe" KeyPath="yes">
-          <Shortcut Id="MonitorStartMenu" Directory="ProgramMenuFolder" Name="Internet Traffic Monitor"
-                    Description="Open Internet Traffic Monitor" WorkingDirectory="MonitorProgramFolder"
+          <Shortcut Id="MonitorStartMenu" Directory="ProgramMenuFolder" Name="$(var.MonitorName)"
+                    Description="Open $(var.MonitorName)" WorkingDirectory="MonitorProgramFolder"
                     Advertise="yes" Icon="MonitorIcon.exe" IconIndex="0"/>
         </File>
       </Component>
       <Component Id="DesktopStartup" Guid="*" Bitness="always64">
-        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Internet Traffic Monitor"
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="$(var.MonitorName)"
                        Value="&quot;[#MonitorExecutable]&quot; --startup" Type="string" KeyPath="yes"/>
       </Component>
     </ComponentGroup>
@@ -81,8 +81,8 @@
         <File Id="CaptureExecutableFile" Name="InternetTrafficMonitor.Capture.exe"
               Source="!(bindpath.Capture)InternetTrafficMonitor.Capture.exe" KeyPath="yes"/>
         <ServiceInstall Id="InstallCapture" Name="InternetTrafficMonitorCapture"
-                        DisplayName="Internet Traffic Monitor Capture"
-                        Description="Collects local IP traffic totals and provides them to Internet Traffic Monitor."
+                        DisplayName="$(var.MonitorName) Capture"
+                        Description="Collects local IP traffic totals and provides them to $(var.MonitorName)."
                         Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes"/>
         <ServiceControl Id="ControlCapture" Name="InternetTrafficMonitorCapture" Start="install" Stop="both"
                         Remove="uninstall" Wait="yes"/>

@@ -1,17 +1,18 @@
 <Project Sdk="WixToolset.Sdk/6.0.2">
+  <Import Project="..\InternetTrafficMonitor.Core\Brand.props" />
   <PropertyGroup>
     <InstallerPlatform>x64</InstallerPlatform>
-    <OutputName Condition="'$(StoreRelease)' != 'true'">InternetTrafficMonitor-Offline-1.1.4-x64</OutputName>
-    <OutputName Condition="'$(SlimMsi)' == 'true'">InternetTrafficMonitor-Slim-1.1.4-x64</OutputName>
-    <OutputName Condition="'$(StoreRelease)' == 'true'">InternetTrafficMonitor-Store-1.1.4-x64</OutputName>
+    <OutputName Condition="'$(StoreRelease)' != 'true'">CloudCoreInternetMeter-Offline-$(Version)-x64</OutputName>
+    <OutputName Condition="'$(SlimMsi)' == 'true'">CloudCoreInternetMeter-Slim-$(Version)-x64</OutputName>
+    <OutputName Condition="'$(StoreRelease)' == 'true'">CloudCoreInternetMeter-Store-$(Version)-x64</OutputName>
     <OutputType>Package</OutputType>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <SlimMsi Condition="'$(SlimMsi)' == ''">false</SlimMsi>
-    <DefineConstants>$(DefineConstants);SlimMsi=$(SlimMsi)</DefineConstants>
+    <DefineConstants>$(DefineConstants);SlimMsi=$(SlimMsi);MonitorName=$(Product);MonitorPublisher=$(Company);MonitorVersion=$(Version)</DefineConstants>
     <InstallerSource Condition="'$(InstallerSource)' == ''">Product.wxs</InstallerSource>
-    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == '' and '$(StoreRelease)' == 'true'">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.4\store-app</AppPayloadDirectory>
-    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.4\app</AppPayloadDirectory>
-    <CapturePayloadDirectory Condition="'$(CapturePayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-1.1.4\service</CapturePayloadDirectory>
+    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == '' and '$(StoreRelease)' == 'true'">$(MSBuildProjectDirectory)\..\artifacts\release-$(Version)\store-app</AppPayloadDirectory>
+    <AppPayloadDirectory Condition="'$(AppPayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-$(Version)\app</AppPayloadDirectory>
+    <CapturePayloadDirectory Condition="'$(CapturePayloadDirectory)' == ''">$(MSBuildProjectDirectory)\..\artifacts\release-$(Version)\service</CapturePayloadDirectory>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(InstallerSource)" />

@@ -665,17 +665,17 @@
                            Text="Applies to apps using Windows DNS. VPNs and browsers with their own Secure DNS can bypass it."/>
             </Grid>
           </TabItem>
-          <TabItem Header="_About">
+          <TabItem x:Name="AboutTab" Header="_About">
             <Border Style="{StaticResource Card}" HorizontalAlignment="Left" VerticalAlignment="Top"
                     MinWidth="335" Padding="21,17" Margin="0,10,0,0">
                 <StackPanel>
                     <TextBlock Text="{x:Static core:MonitorProduct.Name}" FontSize="24" FontWeight="SemiBold"/>
                     <TextBlock Text="Windows network monitor" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
                     <Border Height="1" Background="{StaticResource Edge}" Margin="0,14,0,13"/>
-                    <TextBlock Text="Developed by" Foreground="{StaticResource Muted}"/>
-                    <TextBlock Text="CloudCoreSoft" FontSize="18" FontWeight="SemiBold" Margin="0,2,0,4"/>
+                    <TextBlock x:Name="PublisherLabel" Text="{x:Static core:MonitorProduct.PublisherLabel}"
+                               FontSize="18" FontWeight="SemiBold" Margin="0,2,0,4"/>
                     <TextBlock>
-                        <Hyperlink x:Name="DeveloperLink" NavigateUri="https://cloudcoresoft.com"
+                        <Hyperlink x:Name="DeveloperLink" NavigateUri="https://cloudcoresoft.com/"
                                    RequestNavigate="DeveloperLink_RequestNavigate"
                                    Foreground="{StaticResource Accent}">cloudcoresoft.com</Hyperlink>
                     </TextBlock>

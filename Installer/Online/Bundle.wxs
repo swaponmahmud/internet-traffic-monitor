@@ -1,13 +1,13 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
      xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
-  <Bundle Id="CloudCoreSoft.InternetTrafficMonitor.Setup" Name="Internet Traffic Monitor" Manufacturer="CloudCoreSoft"
-          Version="1.1.4" IconSourceFile="../../InternetTrafficMonitor/Assets/InternetTrafficMonitor.ico"
+  <Bundle Id="CloudCoreSoft.InternetTrafficMonitor.Setup" Name="$(var.MonitorName)" Manufacturer="$(var.MonitorPublisher)"
+          Version="$(var.MonitorVersion)" IconSourceFile="../../InternetTrafficMonitor/Assets/InternetTrafficMonitor.ico"
           DisableModify="yes" DisableRemove="yes" HelpUrl="https://cloudcoresoft.com">
     <BootstrapperApplication>
       <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" ThemeFile="SetupTheme.xml" LicenseUrl=""
           SuppressOptionsUI="yes"
-          LaunchTarget="[ProgramFiles64Folder]CloudCoreSoft\Internet Traffic Monitor\InternetTrafficMonitor.exe"/>
+          LaunchTarget="[ProgramFiles64Folder]$(var.MonitorPublisher)\$(var.MonitorName)\InternetTrafficMonitor.exe"/>
     </BootstrapperApplication>
     <netfx:DotNetCoreSearch Id="FindDesktopRuntime" Variable="DesktopRuntimeVersion"
                           RuntimeType="desktop" Platform="x64" MajorVersion="10"/>

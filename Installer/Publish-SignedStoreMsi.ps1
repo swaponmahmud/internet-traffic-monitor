@@ -52,7 +52,8 @@ $DotNet = (Get-Command $DotNet -CommandType Application).Source
 
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $artifacts = Join-Path $root 'artifacts'
-$payload = Join-Path $artifacts 'release-1.1.4'
+[xml]$brand = Get-Content -LiteralPath (Join-Path $root 'InternetTrafficMonitor.Core\Brand.props') -Raw
+$payload = Join-Path $artifacts "release-$($brand.Project.PropertyGroup.Version)"
 $app = Join-Path $payload 'store-app'
 $capture = Join-Path $payload 'service'
 if (-not (Test-Path -LiteralPath (Join-Path $app 'InternetTrafficMonitor.exe') -PathType Leaf) -or

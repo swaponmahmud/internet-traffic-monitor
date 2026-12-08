@@ -47,7 +47,14 @@ internal static class Program
 
         var app = new Application();
         var window = new MainWindow(openTraffic: true);
-        Require(window.Title == "Internet Traffic Monitor", "The window did not show the new product name");
+        Require(window.Title == "CloudCore Internet Meter", "The window did not show the product name");
+        Require(window.FindName("AboutTab") is TabItem { Header: "_About" }
+            && window.FindName("PublisherLabel") is TextBlock { Text: "Publisher: CloudCoreSoft", Visibility: Visibility.Visible },
+            "The About tab did not show the product publisher");
+        var executable = Path.Combine(AppContext.BaseDirectory, "InternetTrafficMonitor.dll");
+        var branding = System.Diagnostics.FileVersionInfo.GetVersionInfo(executable);
+        Require(branding.ProductName == "CloudCore Internet Meter" && branding.CompanyName == "CloudCoreSoft",
+            "Application product and company metadata did not match the displayed brand");
         Require(window.Background is SolidColorBrush { Color: { R: > 235, G: > 235, B: > 235 } },
             "The main window background is not light");
         Require(window.FindName("RuleButton") is null && window.FindName("TrafficBasis") is null

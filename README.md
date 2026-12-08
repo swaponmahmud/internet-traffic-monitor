@@ -1,12 +1,12 @@
-# Internet Traffic Monitor
+# CloudCore Internet Meter
 
-Internet Traffic Monitor is a light-themed Windows network monitor from CloudCoreSoft. It shows which applications are connected, which ports and remote IPs they use, and how much data the PC transfers. You can block individual executables through Windows Firewall and filter website domains through Windows DNS.
+CloudCore Internet Meter is a light-themed Windows network monitor from CloudCoreSoft. It shows which applications are connected, which ports and remote IPs they use, and how much data the PC transfers. You can block individual executables through Windows Firewall and filter website domains through Windows DNS.
 
-**Current release** · **v1.1.4** · **Windows x64**
+**Current release** · **v1.1.5** · **Windows x64**
 
-[Download Setup.exe or the Offline MSI](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.4)
+[Download Setup.exe or the Offline MSI](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.5)
 
-![Applications and endpoint details in the Internet Traffic Monitor dashboard](docs/screenshots/applications.png)
+![Applications and endpoint details in the CloudCore Internet Meter dashboard](docs/screenshots/applications.png)
 
 The dashboard uses a light glass theme with larger speed cards and solid backgrounds for data tables. On Windows 11 build 22621 and later, Windows draws the Mica backdrop and Acrylic dropdowns when transparency is available. The same layout uses light fills on earlier Windows builds.
 
@@ -35,7 +35,7 @@ The installed Windows service collects the traffic using Event Tracing for Windo
 
 ## Application bandwidth and history
 
-Open **App Usage** to see each executable's live download and upload speed alongside today's usage, this month's usage, lifetime totals, and totals for selected dates. Search by executable name or path. The Windows service records new usage continuously, including while the dashboard is closed. Totals reflect public IPv4/IPv6 traffic that Windows can attribute to a process and begin with this release. Shared services and VPNs can aggregate traffic under one executable.
+Open **App Usage** to see each executable's live download and upload speed alongside today's usage, this month's usage, lifetime totals, and totals for selected dates. Search by executable name or path. The Windows service records new usage continuously, including while the dashboard is closed. Totals reflect public IPv4/IPv6 traffic that Windows can attribute to a process. Shared services and VPNs can aggregate traffic under one executable.
 
 Select an executable and enter an upload cap in Mbps to create a persistent Windows QoS policy. **Remove cap** removes that application's policy. The cap applies to outbound traffic and needs Windows support for local QoS policy changes. [Windows QoS policy](https://learn.microsoft.com/en-us/windows-server/networking/technologies/qos/qos-policy-top)
 
@@ -68,7 +68,7 @@ The app stores this history locally in `%LOCALAPPDATA%\CloudCoreSoft\Internet Tr
 
 ## Application firewall controls
 
-Use **Block** or **Unblock** in the **Outbound rule** column. Blocking creates a Windows Firewall rule for that executable across Windows network profiles, including LAN connections. Windows requests administrator approval for changes. **Unblock** removes the matching rule created by Internet Traffic Monitor. Managed or disabled firewall policies can restrict what the app can change.
+Use **Block** or **Unblock** in the **Outbound rule** column. Blocking creates a Windows Firewall rule for that executable across Windows network profiles, including LAN connections. Windows requests administrator approval for changes. **Unblock** removes the matching rule created by CloudCore Internet Meter. Managed or disabled firewall policies can restrict what the app can change.
 
 ## Website blocking
 
@@ -99,14 +99,14 @@ Use the domain search and date fields to narrow the list by most recent block ti
 
 ## Install or update
 
-Choose either installer from the [v1.1.4 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.4).
+Choose either installer from the [v1.1.5 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.5).
 
-- **Online Setup** (`InternetTrafficMonitor-Setup-1.1.4-x64.exe`) checks for Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0 patch for x64. If required, choose **Download & Install**. Setup downloads about 60 MB from Microsoft, verifies the download, installs the runtime, then installs the app and service.
-- **Offline MSI** (`InternetTrafficMonitor-Offline-1.1.4-x64.msi`) includes the runtime files and works without an internet connection.
+- **Online Setup** (`CloudCoreInternetMeter-Setup-1.1.5-x64.exe`) checks for Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0 patch for x64. If required, choose **Download & Install**. Setup downloads about 60 MB from Microsoft, verifies the download, installs the runtime, then installs the app and service.
+- **Offline MSI** (`CloudCoreInternetMeter-Offline-1.1.5-x64.msi`) includes the runtime files and works without an internet connection.
 
-Exit any running copy from the notification area before updating. Open the installer and approve the Windows administrator prompt. Use the installer's Open app option or launch Internet Traffic Monitor from Start.
+Exit any running copy from the notification area before updating. Open the installer and approve the Windows administrator prompt. The installer upgrades Internet Traffic Monitor in place and keeps existing usage data and filtering settings. Use the installer's Open app option or launch CloudCore Internet Meter from Start.
 
-Both installers use `C:\Program Files\CloudCoreSoft\Internet Traffic Monitor` by default. They install the **Internet Traffic Monitor Capture** service, which starts during installation and with Windows. The dashboard runs under your normal Windows account and reads capture data locally. The GitHub installers are unsigned. Uninstall from **Settings → Apps → Installed apps**. Local usage history remains available for a subsequent installation.
+Both installers use `C:\Program Files\CloudCoreSoft\CloudCore Internet Meter` by default. They install the **CloudCore Internet Meter Capture** service, which starts during installation and with Windows. The dashboard runs under your normal Windows account and reads capture data locally. The GitHub installers are unsigned. Uninstall from **Settings → Apps → Installed apps**. Local usage history remains available for a subsequent installation.
 
 The desktop app starts in the notification area when you sign in to Windows. Click the tray icon, the taskbar meter, or the Start menu shortcut to open the dashboard. To change automatic startup for your account, open **Settings → Apps → Startup**.
 
@@ -140,8 +140,8 @@ dotnet build .\InternetTrafficMonitor.Smoke\InternetTrafficMonitor.Smoke.csproj 
 To build the unsigned Store variant, publish the self-contained service and the Store desktop payload.
 
 ~~~powershell
-dotnet publish .\InternetTrafficMonitor.Service\InternetTrafficMonitor.Service.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 --artifacts-path .\artifacts\release-1.1.4\store-build -o .\artifacts\release-1.1.4\service
-dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -p:StoreRelease=true --artifacts-path .\artifacts\release-1.1.4\store-build -o .\artifacts\release-1.1.4\store-app
+dotnet publish .\InternetTrafficMonitor.Service\InternetTrafficMonitor.Service.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 --artifacts-path .\artifacts\release-1.1.5\store-build -o .\artifacts\release-1.1.5\service
+dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -p:StoreRelease=true --artifacts-path .\artifacts\release-1.1.5\store-build -o .\artifacts\release-1.1.5\store-app
 dotnet build .\Installer\InternetTrafficMonitor.Installer.wixproj -c Release -p:StoreRelease=true -o .\artifacts\store-unsigned
 ~~~
 
@@ -149,4 +149,4 @@ See the included [third-party notices](Installer/ThirdPartyNotices) for runtime 
 
 ## Developer
 
-Developed by CloudCoreSoft. The **About** tab links to the developer website. [CloudCoreSoft](https://cloudcoresoft.com)
+The **About** tab shows **Publisher: CloudCoreSoft** and links to the publisher website. [CloudCoreSoft](https://cloudcoresoft.com/)

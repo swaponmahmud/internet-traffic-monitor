@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Net;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -11,7 +12,11 @@ namespace InternetTrafficMonitor.Core;
 
 public static class MonitorProduct
 {
-    public const string Name = "Internet Traffic Monitor";
+    public static string Name { get; } = typeof(MonitorProduct).Assembly.GetCustomAttribute<AssemblyProductAttribute>()!.Product;
+    public static string Publisher { get; } = typeof(MonitorProduct).Assembly.GetCustomAttribute<AssemblyCompanyAttribute>()!.Company;
+    public static string PublisherLabel => $"Publisher: {Publisher}";
+    public static string OpenLabel => $"Open {Name}";
+    public static string MeterLabel => $"Live network speeds. {OpenLabel}.";
     public const string CaptureServiceName = "InternetTrafficMonitorCapture";
 }
 

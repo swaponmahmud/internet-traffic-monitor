@@ -2,15 +2,15 @@
 <Theme xmlns="http://wixtoolset.org/schemas/v4/thmutil">
   <Font Id="0" Height="-14" Weight="400" Foreground="windowtext" Background="window">Segoe UI</Font>
   <Font Id="1" Height="-23" Weight="600" Foreground="windowtext" Background="window">Segoe UI</Font>
-  <Window Width="480" Height="224" HexStyle="100a0000" FontId="0" Caption="Internet Traffic Monitor Setup">
-    <Label X="20" Y="16" Width="-20" Height="32" FontId="1" Visible="yes">Internet Traffic Monitor</Label>
+  <Window Width="480" Height="224" HexStyle="100a0000" FontId="0" Caption="[WixBundleName] Setup">
+    <Label X="20" Y="16" Width="-20" Height="32" FontId="1" Visible="yes">[WixBundleName]</Label>
     <Page Name="Loading">
       <Label X="20" Y="65" Width="-20" Height="44" FontId="0">Checking this PC for the required Runtime…</Label>
     </Page>
     <Page Name="Install">
       <Label Name="RuntimeRequirement" X="20" Y="65" Width="-20" Height="82" FontId="0" DisablePrefix="yes">
-        <Text>Microsoft .NET Desktop Runtime 10 (x64) is required. Setup will download it from Microsoft and install it before installing Internet Traffic Monitor and its Windows service.</Text>
-        <Text Condition="DesktopRuntimeVersion &gt;= v10.0.15">The required .NET Desktop Runtime is ready. Setup will install Internet Traffic Monitor and its Windows service.</Text>
+        <Text>Microsoft .NET Desktop Runtime 10 (x64) is required. Setup will download it from Microsoft and install it before installing [WixBundleName] and its Windows service.</Text>
+        <Text Condition="DesktopRuntimeVersion &gt;= v10.0.15">The required .NET Desktop Runtime is ready. Setup will install [WixBundleName] and its Windows service.</Text>
       </Label>
       <Button Name="InstallButton" X="-108" Y="-18" Width="154" Height="30" FontId="0" TabStop="yes"
               ElevationShieldCondition="NOT WixBundleElevated">
