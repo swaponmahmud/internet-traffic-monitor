@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Setup,
     [Parameter(Mandatory)][string]$OfflineMsi,
     [Parameter(Mandatory)][string]$LogDirectory,
-    [string]$PreviousOfflineMsi
+    [string]$PreviousOfflineMsi,
+    [switch]$RequireRuntimeAbsent
 )
 
 $ErrorActionPreference = 'Stop'
@@ -128,10 +129,19 @@ Assert-Uninstalled
 
 Invoke-Package $Setup @('/quiet', '/norestart') 'online'
 $firstLog = Get-Content -LiteralPath (Join-Path $LogDirectory 'online.log') -Raw
-if ($firstLog -match 'Detected package: MicrosoftDesktopRuntime, state: Absent' -and
-    ($firstLog -notmatch 'download from: https://builds\.dotnet\.microsoft\.com/.+windowsdesktop-runtime-.+-win-x64\.exe' -or
-    $firstLog -notmatch '(?s)Applying execute package: MicrosoftDesktopRuntime,.+Applying execute package: Monitor,')) {
-    throw 'Setup did not download and install the missing runtime before installing the app.'
+$runtimeAbsent = $firstLog -match 'Detected package: MicrosoftDesktopRuntime, state: Absent'
+$runtimeDownload = 'Acquiring package: MicrosoftDesktopRuntime[^\r\n]+download from:'
+$runtimeExecute = 'Applying execute package: MicrosoftDesktopRuntime,'
+if ($RequireRuntimeAbsent -and -not $runtimeAbsent) { throw 'Expected a guest without a compatible runtime.' }
+if ($runtimeAbsent) {
+    if ($firstLog -notmatch 'download from: https://builds\.dotnet\.microsoft\.com/.+windowsdesktop-runtime-.+-win-x64\.exe' -or
+        $firstLog -notmatch '(?s)Applying execute package: MicrosoftDesktopRuntime,.+Applying execute package: Monitor,') {
+        throw 'Setup did not download and install the missing runtime before installing the app.'
+    }
+    Write-Host 'Verified Microsoft runtime download and install before the app MSI.'
+} elseif ($firstLog -notmatch 'Detected package: MicrosoftDesktopRuntime, state: Present' -or
+    $firstLog -match $runtimeDownload -or $firstLog -match $runtimeExecute) {
+    throw 'Setup did not skip downloading and installing the compatible desktop runtime.'
 }
 $code = Assert-Installed 'first Online Setup run'
 Invoke-Package $msi @('/x', $code, '/qn', '/norestart') 'online-uninstall'
@@ -140,9 +150,10 @@ Assert-Uninstalled
 Invoke-Package $Setup @('/quiet', '/norestart') 'runtime-present'
 $skipLog = Get-Content -LiteralPath (Join-Path $LogDirectory 'runtime-present.log') -Raw
 if ($skipLog -notmatch 'Detected package: MicrosoftDesktopRuntime, state: Present' -or
-    $skipLog -match 'Applying execute package: MicrosoftDesktopRuntime,') {
-    throw 'Setup reinstalled the compatible desktop runtime.'
+    $skipLog -match $runtimeDownload -or $skipLog -match $runtimeExecute) {
+    throw 'Setup downloaded or reinstalled the compatible desktop runtime.'
 }
+Write-Host 'Verified that the existing compatible runtime needs no download.'
 $code = Assert-Installed 'Online Setup with the runtime present'
 Invoke-Package $msi @('/x', $code, '/qn', '/norestart') 'final-uninstall'
 Assert-Uninstalled

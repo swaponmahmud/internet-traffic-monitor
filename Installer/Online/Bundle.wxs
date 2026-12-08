@@ -13,6 +13,7 @@
                           RuntimeType="desktop" Platform="x64" MajorVersion="10"/>
     <Chain>
       <ExePackage Id="MicrosoftDesktopRuntime" DetectCondition="DesktopRuntimeVersion &gt;= v10.0.15"
+                  InstallCondition="NOT (DesktopRuntimeVersion &gt;= v10.0.15)" Cache="remove"
                   InstallArguments="/install /quiet /norestart" PerMachine="yes" Permanent="yes" Vital="yes">
         <!-- Pin the official Microsoft release asset and its published SHA-512. -->
         <ExePackagePayload Name="windowsdesktop-runtime-10.0.15-win-x64.exe"
