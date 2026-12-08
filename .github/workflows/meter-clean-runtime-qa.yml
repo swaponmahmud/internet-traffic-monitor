@@ -27,11 +27,11 @@ jobs:
           $expected = 'F838960962172F1A769C49FA600E6F60F56F8D08A28E3CB878890FFC2E3A7A2E1B65697588E23EFA767B8B8E8523EC01F55E875120507DDE16D9A0869102DAB3'
           if ((Get-FileHash -Algorithm SHA512 -LiteralPath $runtime).Hash -ne $expected) { throw 'Unexpected Microsoft runtime payload.' }
           $uninstallLog = Join-Path (Resolve-Path ./test-logs).Path 'existing-runtime-uninstall.log'
-          $uninstall = Start-Process $runtime -ArgumentList '/uninstall','/quiet','/norestart','/log',$uninstallLog -PassThru -Wait -WindowStyle Hidden
+          $uninstall = Start-Process $runtime -ArgumentList '/uninstall','/quiet','/norestart','-burn.ignoredependencies=ALL','/log',$uninstallLog -PassThru -Wait -WindowStyle Hidden
           if ($uninstall.ExitCode -ne 0) { throw "Runtime bundle uninstall returned $($uninstall.ExitCode)." }
           # ProductCode from the signed .NET Desktop Runtime 10.0.15 x64 installer.
           $desktopMsi = '{888E927F-F300-4F16-882A-B9A04F9513FB}'
-          $process = Start-Process msiexec.exe -ArgumentList '/x',$desktopMsi,'ALLOWMSIINSTALL=True','/qn','/norestart' -PassThru -Wait -WindowStyle Hidden
+          $process = Start-Process msiexec.exe -ArgumentList '/x',$desktopMsi,'ALLOWMSIINSTALL=True','IGNOREDEPENDENCIES=ALL','/qn','/norestart' -PassThru -Wait -WindowStyle Hidden
           if ($process.ExitCode -notin 0,1605) { throw "Desktop Runtime MSI removal returned $($process.ExitCode)." }
           # The image can also contain a ZIP-based copy of the x64 SDK with its own Desktop Runtime.
           $dotnetRoot = Join-Path $env:ProgramFiles 'dotnet\x64'
