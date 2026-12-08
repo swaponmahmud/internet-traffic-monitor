@@ -1,0 +1,21 @@
+{
+  "desktopRuntime": {
+    "version": "10.0.15",
+    "minimumVersion": "10.0.0",
+    "downloadUrl": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-x64.exe",
+    "sha256": "e61b030c1673edfa3c0844502eff83198c46af9e7df70dfc6e2efc5b11ea513a",
+    "sha256Source": "https://github.com/microsoft/winget-pkgs/blob/master/manifests/m/Microsoft/DotNet/DesktopRuntime/10/10.0.15/Microsoft.DotNet.DesktopRuntime.10.installer.yaml"
+  },
+  "sevenZip": {
+    "version": "26.06",
+    "releaseUrl": "https://github.com/ip7z/7zip/releases/tag/26.06",
+    "msi": {
+      "file": "7z2606-x64.msi",
+      "sha256": "6dc822569e777d9a3ecd5ffcbc22b55600af87e6c5d9810a64e8566cf5a4af9f"
+    },
+    "source": {
+      "file": "7z2606-src.tar.xz",
+      "sha256": "a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4"
+    }
+  }
+}

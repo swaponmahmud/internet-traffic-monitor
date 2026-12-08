@@ -1,0 +1,301 @@
+<Window x:Class="CloudCoreArchiveManager.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CloudCore Archive Manager" Width="1100" Height="660" MinWidth="720" MinHeight="450"
+        WindowStartupLocation="CenterScreen" Icon="Assets/ArchiveManager.ico" AllowDrop="True" DragOver="OnDragOver"
+        Drop="OnDrop" PreviewKeyDown="OnKeyDown" FontFamily="Segoe UI" FontSize="13" Background="#F6F8FA">
+  <Window.Resources>
+    <SolidColorBrush x:Key="CommandPanel" Color="#EAF2F3"/>
+    <SolidColorBrush x:Key="GridLine" Color="#E2E9ED"/>
+    <SolidColorBrush x:Key="RowHighlight" Color="#D7EFEB"/>
+    <SolidColorBrush x:Key="RowHighlightInactive" Color="#E5EEEF"/>
+    <Geometry x:Key="NewIcon">M 4,2 H 13 L 17,6 V 18 H 4 Z M 13,2 V 6 H 17 M 7,11 H 14 M 10.5,7.5 V 14.5</Geometry>
+    <Geometry x:Key="OpenIcon">M 2,15 V 5 H 8 L 10,7 H 17 V 9 M 2,15 L 5,9 H 19 L 16,15 Z</Geometry>
+    <Geometry x:Key="ExtractIcon">M 3,11 V 17 H 17 V 11 M 10,2 V 12 M 6,8 L 10,12 L 14,8</Geometry>
+    <Geometry x:Key="InspectIcon">M 3,3 H 17 V 16 H 3 Z M 3,7 H 17 M 7,11 H 13</Geometry>
+    <Geometry x:Key="AddIcon">M 3,4 H 14 V 8 M 3,4 V 15 H 9 M 6,8 H 10 M 14,9 V 17 M 10,13 H 18</Geometry>
+    <Geometry x:Key="VerifyIcon">M 10,2 L 17,5 V 10 C 17,14 13,17 10,18 C 7,17 3,14 3,10 V 5 Z M 6.5,10 L 9,12.5 L 13.5,8</Geometry>
+    <Geometry x:Key="FindIcon">M 13.5,8 A 5.5,5.5 0 1 1 2.5,8 A 5.5,5.5 0 1 1 13.5,8 M 12,12 L 17.5,17.5</Geometry>
+    <Geometry x:Key="FileIcon">M 3,1 H 9 L 13,5 V 15 H 3 Z M 9,1 V 5 H 13 M 5,8 H 10 M 5,11 H 10</Geometry>
+    <Geometry x:Key="FolderIcon">M 1,4 H 6 L 8,6 H 15 V 14 H 1 Z M 1,8 H 15</Geometry>
+    <Style x:Key="UtilityButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="MinHeight" Value="26"/>
+      <Setter Property="MinWidth" Value="28"/>
+      <Setter Property="Padding" Value="7,2"/>
+      <Setter Property="Margin" Value="0,0,4,0"/>
+    </Style>
+    <Style x:Key="CommandButton" TargetType="Button" BasedOn="{StaticResource UtilityButton}">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#CFDEE2"/>
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="Margin" Value="0,0,5,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{TemplateBinding Tag}" Width="17" Height="17" Stretch="Uniform" Stroke="{TemplateBinding Foreground}"
+                      StrokeThickness="1.45" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                      Margin="0,0,7,0"/>
+                <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="#5D938C"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Frame" Property="Opacity" Value="0.76"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="#04685E"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Frame" Property="Opacity" Value="0.48"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="NewCommandStyle" TargetType="Button" BasedOn="{StaticResource CommandButton}">
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="PathInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Padding" Value="7,2"/>
+      <Setter Property="MinHeight" Value="26"/>
+    </Style>
+    <Style x:Key="EntryValue" TargetType="TextBlock">
+      <Setter Property="Margin" Value="7,0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style x:Key="EntryNumber" TargetType="TextBlock" BasedOn="{StaticResource EntryValue}">
+      <Setter Property="TextAlignment" Value="Right"/>
+    </Style>
+    <Style x:Key="EntryCell" TargetType="DataGridCell">
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Style.Triggers>
+        <Trigger Property="IsSelected" Value="True">
+          <Setter Property="Background" Value="{StaticResource RowHighlightInactive}"/>
+          <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+        </Trigger>
+        <MultiTrigger>
+          <MultiTrigger.Conditions>
+            <Condition Property="IsSelected" Value="True"/>
+            <Condition Property="Selector.IsSelectionActive" Value="True"/>
+          </MultiTrigger.Conditions>
+          <Setter Property="Background" Value="{StaticResource RowHighlight}"/>
+        </MultiTrigger>
+        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+          <Setter Property="BorderBrush" Value="#4A978D"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="EntryHeader" TargetType="DataGridColumnHeader">
+      <Setter Property="Background" Value="#F1F5F7"/>
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource GridLine}"/>
+      <Setter Property="BorderThickness" Value="0,0,1,1"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="LocationItem" TargetType="MenuItem">
+      <Setter Property="Header" Value="{Binding Name}"/>
+      <Setter Property="ToolTip" Value="{Binding Path}"/>
+      <EventSetter Event="Click" Handler="OpenLocation"/>
+    </Style>
+    <Style x:Key="RemoveBookmarkItem" TargetType="MenuItem">
+      <Setter Property="Header" Value="{Binding Name}"/>
+      <Setter Property="ToolTip" Value="{Binding Path}"/>
+      <EventSetter Event="Click" Handler="RemoveBookmark"/>
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <Border Background="#F8FAFB" BorderBrush="{StaticResource Accent}" BorderThickness="0,3,0,0">
+      <DockPanel Margin="7,0">
+        <Button x:Name="AboutCommand" DockPanel.Dock="Right" Style="{StaticResource UtilityButton}"
+                Content="About" Click="ShowAbout" Margin="0,2" MinWidth="55"/>
+        <Menu x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center" IsMainMenu="True">
+          <MenuItem Header="_File">
+            <MenuItem Header="_New archive…" InputGestureText="Ctrl+N" Click="CreateArchive"/>
+            <MenuItem Header="_Open archive…" InputGestureText="Ctrl+O" Click="OpenArchive"/>
+            <Separator/>
+            <MenuItem Header="E_xit" Click="ExitApp"/>
+          </MenuItem>
+          <MenuItem Header="_Actions">
+            <MenuItem x:Name="ExtractMenu" Header="_Extract all…" InputGestureText="Ctrl+E" Click="ExtractArchive"/>
+            <MenuItem x:Name="ExtractSelectedMenu" Header="Extract _selected…" Click="ExtractSelected"/>
+            <MenuItem x:Name="InspectMenu" Header="_Open or preview" InputGestureText="Enter" Click="OpenSelected"/>
+            <Separator/>
+            <MenuItem x:Name="AddMenu" Header="_Add files…" Click="AddFiles"/>
+            <MenuItem x:Name="RenameMenu" Header="_Rename entry…" InputGestureText="F2" Click="RenameSelected"/>
+            <MenuItem x:Name="DeleteMenu" Header="_Delete entries…" InputGestureText="Delete" Click="DeleteSelected"/>
+            <Separator/>
+            <MenuItem x:Name="VerifyMenu" Header="_Test integrity" InputGestureText="Ctrl+T" Click="TestArchive"/>
+          </MenuItem>
+          <MenuItem Header="_Go">
+            <MenuItem x:Name="BackMenu" Header="_Back" InputGestureText="Alt+Left" Click="GoBack"/>
+            <MenuItem x:Name="ForwardMenu" Header="_Forward" InputGestureText="Alt+Right" Click="GoForward"/>
+            <MenuItem x:Name="UpMenu" Header="_Parent folder" InputGestureText="Alt+Up" Click="GoUp"/>
+            <MenuItem Header="Re_fresh" InputGestureText="F5" Click="RefreshView"/>
+            <Separator/>
+            <MenuItem x:Name="Locations" Header="_Locations" ItemContainerStyle="{StaticResource LocationItem}"/>
+            <MenuItem x:Name="Bookmarks" Header="_Bookmarks" ItemContainerStyle="{StaticResource LocationItem}"
+                      IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}"/>
+            <MenuItem x:Name="RemoveBookmarks" Header="_Remove bookmark" ItemContainerStyle="{StaticResource RemoveBookmarkItem}"
+                      IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}"/>
+            <MenuItem Header="_Bookmark this folder" Click="BookmarkLocation"/>
+          </MenuItem>
+          <MenuItem Header="_Tools">
+            <MenuItem Header="_Find entries" InputGestureText="Ctrl+F" Click="FocusFilter"/>
+            <MenuItem x:Name="InfoMenu" Header="Archive _information" Click="ShowArchiveInfo"/>
+            <MenuItem x:Name="ConvertMenu" Header="_Convert archive…" Click="ConvertArchive"/>
+            <MenuItem Header="SHA-256 checksum…" Click="ShowHash"/>
+            <Separator/>
+            <MenuItem x:Name="RarMenu" Header="RAR tools" ToolTipService.ShowOnDisabled="True">
+              <MenuItem Header="_Repair to folder…" Tag="Repair" Click="RunRarTool"/>
+              <MenuItem Header="Add recovery _record…" Tag="Record" Click="RunRarTool"/>
+              <MenuItem Header="Create recovery _volumes…" Tag="Volumes" Click="RunRarTool"/>
+              <MenuItem Header="Reconstruct volumes…" Tag="Reconstruct" Click="RunRarTool"/>
+              <MenuItem Header="Set archive _comment…" Tag="Comment" Click="RunRarTool"/>
+              <MenuItem Header="_Lock archive…" Tag="Lock" Click="RunRarTool"/>
+            </MenuItem>
+          </MenuItem>
+          <MenuItem Header="_Help">
+            <MenuItem Header="Windows _default apps…" Click="OpenDefaultApps"/>
+            <MenuItem x:Name="UpdatesMenu" Header="Check for _updates…" Click="CheckForUpdates"/>
+            <Separator/>
+            <MenuItem Header="_About CloudCore Archive Manager" Click="ShowAbout"/>
+          </MenuItem>
+        </Menu>
+      </DockPanel>
+    </Border>
+
+    <Border Grid.Row="1" Background="{StaticResource CommandPanel}" BorderBrush="{StaticResource Line}"
+            BorderThickness="0,1,0,1" Padding="9,7">
+      <WrapPanel>
+        <Button x:Name="NewCommand" Content="New" AutomationProperties.Name="New archive" Click="CreateArchive"
+                Style="{StaticResource NewCommandStyle}" Tag="{StaticResource NewIcon}" ToolTip="Create archive (Ctrl+N)"/>
+        <Button x:Name="OpenCommand" Content="Open" AutomationProperties.Name="Open archive" Click="OpenArchive"
+                Style="{StaticResource CommandButton}" Tag="{StaticResource OpenIcon}" ToolTip="Open archive (Ctrl+O)"/>
+        <Border Width="1" Background="#BFD1D4" Margin="3,1,8,1"/>
+        <Button x:Name="ExtractButton" Content="Extract" AutomationProperties.Name="Extract all" Click="ExtractArchive"
+                Style="{StaticResource CommandButton}" Tag="{StaticResource ExtractIcon}" ToolTip="Extract all (Ctrl+E)"/>
+        <Button x:Name="InspectCommand" Content="Inspect" AutomationProperties.Name="Open or preview selected entry" Click="OpenSelected"
+                Style="{StaticResource CommandButton}" Tag="{StaticResource InspectIcon}" ToolTip="Open or preview the selected entry (Enter)"/>
+        <Button x:Name="AddButton" Content="Add" AutomationProperties.Name="Add files" Click="AddFiles"
+                Style="{StaticResource CommandButton}" Tag="{StaticResource AddIcon}" ToolTip="Add files or folders to the archive"/>
+        <Button x:Name="VerifyButton" Content="Verify" AutomationProperties.Name="Test archive integrity" Click="TestArchive"
+                Style="{StaticResource CommandButton}" Tag="{StaticResource VerifyIcon}" ToolTip="Test archive integrity (Ctrl+T)"/>
+        <Border Width="1" Background="#BFD1D4" Margin="3,1,8,1"/>
+        <Button x:Name="FindCommand" Content="Find" AutomationProperties.Name="Find entries" Click="FocusFilter"
+                Style="{StaticResource CommandButton}" Tag="{StaticResource FindIcon}" ToolTip="Filter entries by name (Ctrl+F)"/>
+      </WrapPanel>
+    </Border>
+
+    <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="8,5">
+      <DockPanel LastChildFill="True">
+        <Button x:Name="BackButton" Content="←" Click="GoBack" AutomationProperties.Name="Back" ToolTip="Back (Alt+Left)"
+                Style="{StaticResource UtilityButton}"/>
+        <Button x:Name="ForwardButton" Content="→" Click="GoForward" AutomationProperties.Name="Forward" ToolTip="Forward (Alt+Right)"
+                Style="{StaticResource UtilityButton}"/>
+        <Button x:Name="UpButton" Content="↑" Click="GoUp" AutomationProperties.Name="Parent folder" ToolTip="Parent folder (Alt+Up)"
+                Style="{StaticResource UtilityButton}"/>
+        <Button Content="↻" Click="RefreshView" AutomationProperties.Name="Refresh" ToolTip="Refresh (F5)"
+                Style="{StaticResource UtilityButton}" Margin="0,0,7,0"/>
+        <TextBox x:Name="SearchBox" Width="148" DockPanel.Dock="Right" Margin="5,0,0,0" Style="{StaticResource PathInput}"
+                 AutomationProperties.Name="Filter by name" ToolTip="Filter by name (Ctrl+F)" TextChanged="SearchChanged"/>
+        <Label Content="Filter" Target="{Binding ElementName=SearchBox}" DockPanel.Dock="Right" Padding="8,0,0,0"
+               VerticalContentAlignment="Center" Foreground="{StaticResource Muted}"/>
+        <TextBox x:Name="PathBox" Style="{StaticResource PathInput}" AutomationProperties.Name="Folder or archive path"
+                 ToolTip="Type a path and press Enter (Ctrl+L)" KeyDown="OnPathEnter"/>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Row="3">
+      <DataGrid x:Name="FilesGrid" AutomationProperties.Name="Archive and folder entries" AutoGenerateColumns="False"
+                IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Extended"
+                EnableRowVirtualization="True" EnableColumnVirtualization="True" RowHeaderWidth="0"
+                RowHeight="25" ColumnHeaderHeight="28" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                HorizontalGridLinesBrush="#EEF2F4" AlternatingRowBackground="#F9FBFC" Background="White"
+                BorderThickness="0" CellStyle="{StaticResource EntryCell}" ColumnHeaderStyle="{StaticResource EntryHeader}"
+                MouseDoubleClick="OpenRow" SelectionChanged="SelectionChanged">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Name" Width="*" MinWidth="148" SortMemberPath="Name">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <DockPanel Margin="7,0">
+                  <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.2" StrokeLineJoin="Round"
+                        VerticalAlignment="Center" Margin="0,0,7,0">
+                    <Path.Style>
+                      <Style TargetType="Path">
+                        <Setter Property="Data" Value="{StaticResource FileIcon}"/>
+                        <Setter Property="Stroke" Value="#496577"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                            <Setter Property="Data" Value="{StaticResource FolderIcon}"/>
+                            <Setter Property="Stroke" Value="#9A6124"/>
+                            <Setter Property="Fill" Value="#F9E4B8"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Path.Style>
+                  </Path>
+                  <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="90" ElementStyle="{StaticResource EntryValue}"/>
+          <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" SortMemberPath="Size" Width="86" ElementStyle="{StaticResource EntryNumber}"/>
+          <DataGridTextColumn x:Name="PackedColumn" Header="Packed" Binding="{Binding PackedText}" SortMemberPath="PackedSize" Width="86"
+                              ElementStyle="{StaticResource EntryNumber}"/>
+          <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="150"
+                              ElementStyle="{StaticResource EntryValue}"/>
+          <DataGridTextColumn x:Name="CrcColumn" Header="CRC" Binding="{Binding Crc}" Width="82" ElementStyle="{StaticResource EntryValue}"/>
+        </DataGrid.Columns>
+        <DataGrid.ContextMenu>
+          <ContextMenu Opened="PrepareRowMenu">
+            <MenuItem x:Name="RowOpen" Header="Open or preview" Click="OpenSelected"/>
+            <MenuItem x:Name="RowExtract" Header="Extract selected…" Click="ExtractSelected"/>
+            <MenuItem x:Name="RowRename" Header="Rename entry…" Click="RenameSelected"/>
+            <MenuItem x:Name="RowDelete" Header="Delete entries…" Click="DeleteSelected"/>
+            <Separator/>
+            <MenuItem Header="Copy path" Click="CopySelectedPath"/>
+          </ContextMenu>
+        </DataGrid.ContextMenu>
+      </DataGrid>
+      <TextBlock x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
+                 IsHitTestVisible="False" Visibility="Collapsed"/>
+    </Grid>
+
+    <Border Grid.Row="4" Background="#F2F6F7" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="9,4">
+      <DockPanel>
+        <Button x:Name="CancelButton" Content="Cancel operation" Click="CancelOperation" DockPanel.Dock="Right"
+                Style="{StaticResource UtilityButton}" Visibility="Collapsed" Margin="8,0,0,0"/>
+        <ProgressBar x:Name="OperationProgress" DockPanel.Dock="Right" Width="140" Height="6" Margin="12,0,0,0"
+                     Minimum="0" Maximum="100" Visibility="Collapsed" Foreground="{StaticResource Accent}"/>
+        <Border DockPanel.Dock="Right" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="10,0,2,0" Margin="12,0,0,0">
+          <TextBlock x:Name="ViewDescription" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+        </Border>
+        <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"/>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>
