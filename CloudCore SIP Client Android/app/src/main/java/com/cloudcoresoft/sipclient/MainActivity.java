@@ -107,6 +107,7 @@ public final class MainActivity extends Activity {
     private Button dialButton;
     private Button registrationButton;
     private Button speakerButton;
+    private Button transferButton;
     private Button callAlertsButton;
     private EditText dialField;
     private EditText serverField;
@@ -304,6 +305,7 @@ public final class MainActivity extends Activity {
             updateNotice();
             updateDuration();
             updateSpeakerControl();
+            updateTransferControl();
             updateCallAlertsControl();
         }
     }
@@ -315,6 +317,7 @@ public final class MainActivity extends Activity {
         dialButton = null;
         registrationButton = null;
         speakerButton = null;
+        transferButton = null;
         callAlertsButton = null;
         serverField = null;
         userField = null;
@@ -343,6 +346,7 @@ public final class MainActivity extends Activity {
         updateNotice();
         updateDuration();
         updateSpeakerControl();
+        updateTransferControl();
         updateCallAlertsControl();
     }
 
@@ -440,6 +444,9 @@ public final class MainActivity extends Activity {
             actions.addView(end, marginParams(-2, -2, actions.getChildCount() > 0 ? 8 : 0, 0));
             card.addView(actions, marginParams(-1, -2, 0, 12));
             if (status.call == SipService.Call.Connected) {
+                transferButton = button("Transfer", false);
+                transferButton.setOnClickListener(view -> CallTransferDialog.show(this, service, status.callId));
+                card.addView(transferButton, marginParams(-1, -2, 0, 12));
                 CallKeypad keypad = new CallKeypad(this, digit -> { if (service != null) service.sendDtmf((char) digit); });
                 card.addView(keypad, new LinearLayout.LayoutParams(-1, -2));
             }
@@ -792,6 +799,10 @@ public final class MainActivity extends Activity {
         speakerButton.setBackground(ripple(enabled ? BLUE : Color.WHITE, enabled ? 0 : LINE, 8));
     }
 
+    private void updateTransferControl() {
+        if (transferButton != null) transferButton.setEnabled(status.callId != null && !status.transferring);
+    }
+
     private void updateDuration() {
         if (duration == null || status.connectedAt == 0) return;
         long seconds = Math.max(0, (SystemClock.elapsedRealtime() - status.connectedAt) / 1000);
@@ -900,6 +911,7 @@ public final class MainActivity extends Activity {
     }
 
     private static SipService.Status offline() {
-        return new SipService.Status(SipService.Registration.Offline, null, SipService.Call.Idle, null, 0, null, false);
+        return new SipService.Status(SipService.Registration.Offline, null, SipService.Call.Idle,
+            null, 0, null, false, null, false);
     }
 }

@@ -45,9 +45,11 @@ public final class SipService extends Service {
         final long connectedAt;
         final String message;
         final boolean speakerOn;
+        final String callId;
+        final boolean transferring;
 
         Status(Registration registration, String registeredExtension, Call call, String peer,
-               long connectedAt, String message, boolean speakerOn) {
+               long connectedAt, String message, boolean speakerOn, String callId, boolean transferring) {
             this.registration = registration;
             this.registeredExtension = registeredExtension;
             this.call = call;
@@ -55,6 +57,8 @@ public final class SipService extends Service {
             this.connectedAt = connectedAt;
             this.message = message;
             this.speakerOn = speakerOn;
+            this.callId = callId;
+            this.transferring = transferring;
         }
     }
 
@@ -67,6 +71,9 @@ public final class SipService extends Service {
     private static final String ACTION_DECLINE = "com.cloudcoresoft.sipclient.DECLINE";
     private static final String CALL_ACTION_SCHEME = "cloudcore-sip-call";
     private static final String SPEAKER_ERROR = "The speaker output could not be changed.";
+    private static final String TRANSFER_ERROR = "Call transfer failed. The call is still active.";
+    private static final String TRANSFER_UNCONFIRMED =
+        "The SIP server has not confirmed the transfer. The call is still active.";
     private static final int CONNECTION_NOTICE = 1;
     private static final int INCOMING_NOTICE = 2;
     private static final int LOCKED_INCOMING_NOTICE = 3;
@@ -99,6 +106,7 @@ public final class SipService extends Service {
     private String message;
     private String peer;
     private String callId;
+    private Object pendingTransfer;
     private String incomingToken;
     private boolean incomingActionPending;
     private String callTarget;
@@ -188,7 +196,8 @@ public final class SipService extends Service {
 
     Status snapshot() {
         String extension = registration == Registration.Registered && account != null ? account.user : null;
-        return new Status(registration, extension, call, peer, connectedAt, message, speakerOn);
+        return new Status(registration, extension, call, peer, connectedAt, message, speakerOn,
+            callId, pendingTransfer != null);
     }
 
     void connect(SipAccount profile) {
@@ -268,6 +277,40 @@ public final class SipService extends Service {
                 });
             }
         });
+    }
+
+    void transfer(String expectedCall, String extension) {
+        if (call != Call.Connected || account == null || callId == null || !callId.equals(expectedCall))
+            throw new IllegalStateException("This call is no longer active.");
+        if (pendingTransfer != null) throw new IllegalStateException("A transfer is already pending.");
+        String destination = account.transferDestination(extension);
+        Object request = new Object();
+        pendingTransfer = request;
+        message = "Transferring call…";
+        notifyStatus();
+        main.postDelayed(() -> reportUnconfirmedTransfer(request), 45000);
+        operations.execute(() -> {
+            try {
+                if (runtime == null || !runtime.send("cloudcore-transfer", expectedCall + " " + destination))
+                    main.post(() -> finishTransfer(request, TRANSFER_ERROR));
+            } catch (IOException | InterruptedException | RuntimeException ex) {
+                // A missing control reply does not prove the engine did not send the REFER.
+                main.post(() -> reportUnconfirmedTransfer(request));
+            }
+        });
+    }
+
+    private void reportUnconfirmedTransfer(Object request) {
+        if (pendingTransfer != request) return;
+        message = TRANSFER_UNCONFIRMED;
+        notifyStatus();
+    }
+
+    private void finishTransfer(Object request, String result) {
+        if (pendingTransfer != request) return;
+        pendingTransfer = null;
+        message = result;
+        notifyStatus();
     }
 
     void toggleSpeaker() {
@@ -358,11 +401,19 @@ public final class SipService extends Service {
                     message = null;
                 }
                 break;
+            case "TRANSFER_FAILED":
+                if (current && pendingTransfer != null) {
+                    String result = event.optString("param");
+                    boolean uncertain = result.startsWith("Transport error:");
+                    finishTransfer(pendingTransfer, uncertain ? TRANSFER_UNCONFIRMED : TRANSFER_ERROR);
+                }
+                return;
             case "CALL_CLOSED":
                 if (current && call != Call.Idle) {
                     String reason = event.optString("param");
                     finishCall();
-                    message = reason.startsWith("486") ? "The other party is busy." : "Call ended.";
+                    if ("Call transfered".equals(reason)) message = "Call transferred.";
+                    else message = reason.startsWith("486") ? "The other party is busy." : "Call ended.";
                 }
                 break;
             case "AUDIO_ERROR":
@@ -405,6 +456,7 @@ public final class SipService extends Service {
         }
         call = Call.Idle;
         callId = null;
+        pendingTransfer = null;
         incomingToken = null;
         incomingActionPending = false;
         peer = null;

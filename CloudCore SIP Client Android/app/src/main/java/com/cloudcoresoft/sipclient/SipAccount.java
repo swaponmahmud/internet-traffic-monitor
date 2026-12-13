@@ -32,6 +32,15 @@ final class SipAccount {
         return dialAddress(value, server, transport);
     }
 
+    String transferDestination(String value) {
+        if (value.trim().isEmpty()) throw new IllegalArgumentException("Enter a SIP extension.");
+        try {
+            return "sip:" + normalizeUser(value, true) + "@" + server + ";transport=" + transport;
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Enter a valid SIP extension.");
+        }
+    }
+
     static String dialAddress(String value, String defaultServer, String transport) {
         String target = value.trim();
         if (target.regionMatches(true, 0, "sip:", 0, 4))

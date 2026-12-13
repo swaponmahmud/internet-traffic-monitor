@@ -17,6 +17,8 @@ Incoming calls use the phone's **Ring volume** through its loudspeaker. During a
 
 After the call connects, use **Keypad** to send `0`–`9`, `*`, or `#` to an automated phone menu or to enter an extension. The keypad is also available when you answer from the lock screen.
 
+To hand off a connected call, tap **Transfer**, enter another extension on your SIP system, and tap **Send transfer**. This sends a direct transfer request. Your SIP provider or PBX must support SIP REFER. If the request is rejected, you can continue the original call.
+
 Select **Remember password on this phone** to save the password encrypted using Android Keystore. **Calls** and **Contacts** can load a number into the dial pad. The gear menu contains **About**, with the publisher and its website.
 
 Registering the same extension on both Windows and Android at the same time requires a SIP provider that allows multiple contacts for that extension.
@@ -32,6 +34,10 @@ The build emits the signed APK under `artifacts/apk/`. Keep the locally generate
 Build a local APK with a custom incoming ringtone using `pwsh -File .\Build-Apk.ps1 -RingtoneWav <path-to-16-bit-PCM-WAV>`. The APK filename ends in `-Ringtone.apk`. The supplied sound plays on incoming SIP calls, including while the registered app runs in the background.
 
 Run `pwsh -File .\Test-Apk.ps1 -ApkPath <path-to-apk>` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
+
+## Changes in 0.1.12
+
+- Added direct transfer to another SIP extension from a connected call, including calls answered on the lock screen.
 
 ## Changes in 0.1.11
 

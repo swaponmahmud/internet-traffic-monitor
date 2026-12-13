@@ -58,6 +58,7 @@ public final class IncomingCallActivity extends Activity {
     private Button answer;
     private Button end;
     private Button speaker;
+    private Button transfer;
     private CallKeypad keypad;
 
     static Intent forCall(Context context, Uri callId, boolean answer) {
@@ -181,6 +182,9 @@ public final class IncomingCallActivity extends Activity {
         answer = action(actions, "Answer", 0xFF126542, () -> service.answer());
         speaker = action(actions, "Speaker", 0xFF1748A1, () -> service.toggleSpeaker());
         speaker.setVisibility(View.GONE);
+        transfer = action(actions, "Transfer", 0xFF1748A1,
+            () -> CallTransferDialog.show(this, service, status.callId));
+        transfer.setVisibility(View.GONE);
         keypad = new CallKeypad(this, digit -> {
             if (service != null && service.isCurrentIncomingCall(token)) service.sendDtmf((char) digit);
         });
@@ -209,6 +213,8 @@ public final class IncomingCallActivity extends Activity {
         speaker.setVisibility(connected ? View.VISIBLE : View.GONE);
         speaker.setText(next.speakerOn ? "Speaker on" : "Speaker");
         speaker.setContentDescription(next.speakerOn ? "Turn speaker off" : "Turn speaker on");
+        transfer.setVisibility(connected ? View.VISIBLE : View.GONE);
+        transfer.setEnabled(connected && next.callId != null && !next.transferring);
         keypad.setVisibility(connected ? View.VISIBLE : View.GONE);
         notice.setText(next.message);
         notice.setVisibility(next.message == null ? View.GONE : View.VISIBLE);

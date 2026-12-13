@@ -1,0 +1,94 @@
+diff --git a/modules/ctrl_tcp/ctrl_tcp.c b/modules/ctrl_tcp/ctrl_tcp.c
+--- a/modules/ctrl_tcp/ctrl_tcp.c
++++ b/modules/ctrl_tcp/ctrl_tcp.c
+@@ -234,6 +234,41 @@
+ }
+ 
+ 
++static int cloudcore_transfer(const char *params)
++{
++	struct pl id;
++	struct call *call;
++	char *callid;
++	const char *uri;
++	int err;
++
++	if (!str_isset(params))
++		return EINVAL;
++
++	uri = strchr(params, ' ');
++	if (!uri || uri == params)
++		return EINVAL;
++
++	id.p = params;
++	id.l = (size_t)(uri - params);
++	++uri;
++	if (strncmp(uri, "sip:", 4) || !strchr(uri + 4, '@') ||
++	    strpbrk(uri, " \t\r\n<>"))
++		return EINVAL;
++
++	err = pl_strdup(&callid, &id);
++	if (err)
++		return err;
++
++	call = uag_call_find(callid);
++	mem_deref(callid);
++	if (!call || call_state(call) != CALL_STATE_ESTABLISHED)
++		return ENOENT;
++
++	return call_transfer(call, uri);
++}
++
++
+ static bool command_handler(struct mbuf *mb, void *arg)
+ {
+ 	struct ctrl_st *st = arg;
+@@ -263,7 +298,8 @@
+ 	}
+ 
+ 	debug("ctrl_tcp: handle_command:  cmd='%s', params:'%s', token='%s'\n",
+-	      cmd, !str_cmp(cmd, "cloudcore-dtmf") ? NULL : prm, tok);
++	      cmd, !str_cmp(cmd, "cloudcore-dtmf") ||
++	      !str_cmp(cmd, "cloudcore-transfer") ? NULL : prm, tok);
+ 
+ 	re_snprintf(buf, sizeof(buf), "%s%s%s", cmd, prm ? " " : "", prm);
+ 
+@@ -273,6 +309,8 @@
+ 		err = cloudcore_register(prm, od);
+ 	else if (!str_cmp(cmd, "cloudcore-dtmf"))
+ 		err = cloudcore_send_dtmf(prm);
++	else if (!str_cmp(cmd, "cloudcore-transfer"))
++		err = cloudcore_transfer(prm);
+ 	else if (!str_cmp(cmd, "cloudcore-quit"))
+ 		err = 0;
+ 	else if (!str_cmp(cmd, "dial") && uag_call_count())
+diff --git a/src/call.c b/src/call.c
+--- a/src/call.c
++++ b/src/call.c
+@@ -2995,6 +2995,8 @@
+ 
+ 	if (err) {
+ 		info("call: subscription closed: %m\n", err);
++		call_event_handler(call, CALL_EVENT_TRANSFER_FAILED,
++				   "Transport error: %m", err);
+ 	}
+ 	else if (msg && msg->scode >= 300) {
+ 		info("call: transfer failed: %u %r\n",
+@@ -3052,8 +3054,6 @@
+ 	err = normalize_uri(&nuri, uri, &call->acc->luri);
+ 	if (err)
+ 		return err;
+-
+-	info("transferring call to %s\n", nuri);
+ 
+ 	call->sub = mem_deref(call->sub);
+ 	err = sipevent_drefer(&call->sub, uag_sipevent_sock(),
+@@ -3061,7 +3061,7 @@
+ 			      auth_handler, call->acc, true,
+ 			      sipsub_notify_handler, sipsub_close_handler,
+ 			      call,
+-		              "Refer-To: %s\r\nReferred-by: %s\r\n",
++		              "Refer-To: <%s>\r\nReferred-by: %s\r\n",
+ 			      nuri, account_aor(ua_account(call->ua)));
+ 	if (err) {
+ 		warning("call: sipevent_drefer: %m\n", err);
