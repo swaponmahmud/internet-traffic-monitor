@@ -58,6 +58,7 @@ public final class IncomingCallActivity extends Activity {
     private Button answer;
     private Button end;
     private Button speaker;
+    private CallKeypad keypad;
 
     static Intent forCall(Context context, Uri callId, boolean answer) {
         return new Intent(context, IncomingCallActivity.class)
@@ -180,6 +181,13 @@ public final class IncomingCallActivity extends Activity {
         answer = action(actions, "Answer", 0xFF126542, () -> service.answer());
         speaker = action(actions, "Speaker", 0xFF1748A1, () -> service.toggleSpeaker());
         speaker.setVisibility(View.GONE);
+        keypad = new CallKeypad(this, digit -> {
+            if (service != null && service.isCurrentIncomingCall(token)) service.sendDtmf((char) digit);
+        });
+        LinearLayout.LayoutParams keypadSize = new LinearLayout.LayoutParams(-1, -2);
+        keypadSize.topMargin = dp(16);
+        content.addView(keypad, keypadSize);
+        keypad.setVisibility(View.GONE);
         setContentView(root);
         root.requestApplyInsets();
     }
@@ -201,6 +209,7 @@ public final class IncomingCallActivity extends Activity {
         speaker.setVisibility(connected ? View.VISIBLE : View.GONE);
         speaker.setText(next.speakerOn ? "Speaker on" : "Speaker");
         speaker.setContentDescription(next.speakerOn ? "Turn speaker off" : "Turn speaker on");
+        keypad.setVisibility(connected ? View.VISIBLE : View.GONE);
         notice.setText(next.message);
         notice.setVisibility(next.message == null ? View.GONE : View.VISIBLE);
         elapsed.setVisibility(connected ? View.VISIBLE : View.GONE);

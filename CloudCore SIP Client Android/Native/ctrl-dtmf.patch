@@ -1,0 +1,68 @@
+diff --git a/modules/ctrl_tcp/ctrl_tcp.c b/modules/ctrl_tcp/ctrl_tcp.c
+--- a/modules/ctrl_tcp/ctrl_tcp.c
++++ b/modules/ctrl_tcp/ctrl_tcp.c
+@@ -210,6 +210,27 @@ static int cloudcore_register(const char *address, const struct odict *request)
+ }
+ 
+ 
++static int cloudcore_send_dtmf(const char *params)
++{
++	struct call *call;
++	char digit;
++	int err;
++
++	if (!str_isset(params))
++		return EINVAL;
++	digit = params[0];
++	if (!strchr("0123456789*#", digit) || params[1] != ' ' || !params[2])
++		return EINVAL;
++
++	call = uag_call_find(params + 2);
++	if (!call || call_state(call) != CALL_STATE_ESTABLISHED)
++		return ENOENT;
++
++	err = call_send_digit(call, digit);
++	return err ? err : call_send_digit(call, KEYCODE_REL);
++}
++
++
+ static bool command_handler(struct mbuf *mb, void *arg)
+ {
+ 	struct ctrl_st *st = arg;
+@@ -241,7 +262,7 @@ static bool command_handler(struct mbuf *mb, void *arg)
+ 		goto out;
+ 	}
+ 
+ 	debug("ctrl_tcp: handle_command:  cmd='%s', params:'%s', token='%s'\n",
+-	      cmd, prm, tok);
++	      cmd, !str_cmp(cmd, "cloudcore-dtmf") ? NULL : prm, tok);
+ 
+ 	re_snprintf(buf, sizeof(buf), "%s%s%s", cmd, prm ? " " : "", prm);
+@@ -250,6 +271,8 @@ static bool command_handler(struct mbuf *mb, void *arg)
+ 
+ 	if (!str_cmp(cmd, "cloudcore-register"))
+ 		err = cloudcore_register(prm, od);
++	else if (!str_cmp(cmd, "cloudcore-dtmf"))
++		err = cloudcore_send_dtmf(prm);
+ 	else if (!str_cmp(cmd, "cloudcore-quit"))
+ 		err = 0;
+ 	else if (!str_cmp(cmd, "dial") && uag_call_count())
+diff --git a/src/audio.c b/src/audio.c
+--- a/src/audio.c
++++ b/src/audio.c
+@@ -1466,7 +1466,6 @@ int audio_send_digit(struct audio *a, char key)
+ 
+ 	if (key != KEYCODE_REL) {
+ 		int event = telev_digit2code(key);
+-		info("audio: send DTMF digit: '%c'\n", key);
+ 
+ 		if (event == -1) {
+ 			warning("audio: invalid DTMF digit (0x%02x)\n", key);
+@@ -1480,7 +1479,6 @@ int audio_send_digit(struct audio *a, char key)
+ 	}
+ 	else if (a->tx.cur_key && a->tx.cur_key != KEYCODE_REL) {
+ 		/* Key release */
+-		info("audio: send DTMF digit end: '%c'\n", a->tx.cur_key);
+ 		mtx_lock(a->tx.mtx);
+ 		err = telev_send(a->telev,
+ 				 telev_digit2code(a->tx.cur_key), true);

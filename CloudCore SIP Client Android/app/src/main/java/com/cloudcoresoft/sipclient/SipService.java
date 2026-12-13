@@ -251,6 +251,25 @@ public final class SipService extends Service {
         else if (call != Call.Idle) command("hangup", callId, false);
     }
 
+    void sendDtmf(char digit) {
+        if (call != Call.Connected || callId == null || "0123456789*#".indexOf(digit) < 0) return;
+        String target = callId;
+        int attempt = generation;
+        operations.execute(() -> {
+            try {
+                if (runtime == null || !runtime.send("cloudcore-dtmf", digit + " " + target))
+                    throw new IOException("The SIP engine could not send a keypad tone.");
+            } catch (IOException | InterruptedException | RuntimeException ex) {
+                main.post(() -> {
+                    if (attempt == generation && call == Call.Connected && target.equals(callId)) {
+                        message = "The keypad tone could not be sent.";
+                        notifyStatus();
+                    }
+                });
+            }
+        });
+    }
+
     void toggleSpeaker() {
         if (call != Call.Connected) return;
         AudioManager audio = getSystemService(AudioManager.class);

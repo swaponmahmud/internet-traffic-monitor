@@ -439,6 +439,10 @@ public final class MainActivity extends Activity {
             end.setOnClickListener(view -> { if (service != null) service.hangup(); });
             actions.addView(end, marginParams(-2, -2, actions.getChildCount() > 0 ? 8 : 0, 0));
             card.addView(actions, marginParams(-1, -2, 0, 12));
+            if (status.call == SipService.Call.Connected) {
+                CallKeypad keypad = new CallKeypad(this, digit -> { if (service != null) service.sendDtmf((char) digit); });
+                card.addView(keypad, new LinearLayout.LayoutParams(-1, -2));
+            }
         }
         notice = text("", 14, MUTED, false);
         card.addView(notice, marginParams(-1, -2, 0, 10));

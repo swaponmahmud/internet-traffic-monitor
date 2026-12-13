@@ -15,6 +15,8 @@ If the dial pad shows **Enable lock-screen calls**, open it to grant full-screen
 
 Incoming calls use the phone's **Ring volume** through its loudspeaker. During an answered call, tap **Speaker** to switch call audio to loudspeaker, then tap it again to restore normal call routing.
 
+After the call connects, use **Keypad** to send `0`–`9`, `*`, or `#` to an automated phone menu or to enter an extension. The keypad is also available when you answer from the lock screen.
+
 Select **Remember password on this phone** to save the password encrypted using Android Keystore. **Calls** and **Contacts** can load a number into the dial pad. The gear menu contains **About**, with the publisher and its website.
 
 Registering the same extension on both Windows and Android at the same time requires a SIP provider that allows multiple contacts for that extension.
@@ -30,6 +32,10 @@ The build emits the signed APK under `artifacts/apk/`. Keep the locally generate
 Build a local APK with a custom incoming ringtone using `pwsh -File .\Build-Apk.ps1 -RingtoneWav <path-to-16-bit-PCM-WAV>`. The APK filename ends in `-Ringtone.apk`. The supplied sound plays on incoming SIP calls, including while the registered app runs in the background.
 
 Run `pwsh -File .\Test-Apk.ps1 -ApkPath <path-to-apk>` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
+
+## Changes in 0.1.11
+
+- Added an in-call keypad for sending DTMF to automated phone menus and extensions.
 
 ## Changes in 0.1.10
 

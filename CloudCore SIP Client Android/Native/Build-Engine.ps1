@@ -83,7 +83,7 @@ try {
         Run-Tool $tar @('-xf', $reArchive, '-C', $reSource, '--strip-components', '1') 'extract-libre'
     }
 
-    $patches = 'ctrl-auth.patch', 'ctrl-register.patch', 'opensles-voice-stream.patch'
+    $patches = 'ctrl-auth.patch', 'ctrl-register.patch', 'ctrl-dtmf.patch', 'opensles-voice-stream.patch'
     $inputs = @($PSCommandPath, (Join-Path $PSScriptRoot 'bridge.c')) +
         @($patches | ForEach-Object { Join-Path $PSScriptRoot $_ })
     $id = (($inputs | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash.Substring(0, 5) }) -join '')
