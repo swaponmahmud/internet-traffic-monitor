@@ -1,10 +1,27 @@
 # CloudCore NetFlow Monitor
 
-Version 1.0.0 · Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
+Version 1.1.0 · Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
 
-Run the IPFIX collector, SQLite database and HTTPS dashboard on a MikroTik RouterOS x86-64 router. No PC needs to stay online. This release targets RouterOS 7.23.4 and has been exercised on x86-64 CHR with a routed VLAN. Check the **actual upstream VLAN name and ifIndex** on your router.
+Rank remote IPs on a routed uplink using MikroTik IPFIX. Choose **Windows** to store the history on a PC, or **RouterOS Container** to run the collector on the router. Use one deployment for a given target.
 
-## বাংলা নির্দেশনা
+## Windows 10 and 11 · x64
+
+**বাংলা নির্দেশনা** — ইনস্টল করতে `Setup.exe` চালান। সরাসরি চালাতে `CloudCoreNetFlow.exe` খুলুন। যেকোনো একটি যথেষ্ট। ব্রাউজারে **Connection** খুললে পিসির IP, রাউটার যে IP থেকে ডেটা পাঠাবে, UDP পোর্ট, ইন্টারফেসের নাম ও ifIndex দিন। **Save & listen** চাপুন। রাউটারের পাসওয়ার্ড লাগবে না। এই সংস্করণে MikroTik Container সেটআপ করবেন না।
+
+1. Verify the Windows files against `SHA256SUMS-Windows.txt`. Run **Setup.exe** to install for the current Windows user, create desktop and Start menu shortcuts and open the dashboard. Alternatively, launch **CloudCoreNetFlow.exe** directly. Both contain the same native Go application with embedded SQLite and browser assets. No .NET, VC++ redistributable, Go toolchain or external database is needed on the PC.
+2. In **Connection**, select the specific PC IPv4 address and the router's export source IPv4. Use UDP 2055 or another available port. Enter the monitored uplink name and the final number of its `name=` OID. In WinBox, run `/interface/print oid where name="WAN"` with your actual interface name. A VLAN tag and ifIndex are different identifiers. Save and listen.
+3. Use a trusted local link or VPN. Allow only the selected router source to send UDP to the selected PC address and port on that adapter. IPFIX over UDP is unencrypted. Do not expose the listener or dashboard to the Internet. No router login, WinBox credentials, inbound web port, Container or reboot is required.
+4. Review existing [IP → Traffic Flow](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/traffic-flow/) settings and targets before changing them. For a fresh exporter select the internet-facing VLAN and use IPFIX with matching source and destination addresses, port, bytes, input/output indexes and source/destination IP fields. Use a one-minute active timeout, 15-second inactive timeout and one-minute template timeout. Leave packet sampling off. Enable during a low-load window and monitor the router. Preserve any shared targets.
+5. Watch the packet count and **Collector details**. Allow several minutes for a template and a completed minute. If the collector is paused, check the adapter and any old collector occupying the port. It retries every five seconds. If packets arrive without matching IPs, verify the ifIndex, template fields and routing path. [FastTrack](https://manual.mikrotik.com/docs/firewall-and-quality-of-service/packet-flow-in-routeros/) and hardware bypass may reduce coverage.
+6. Reopen the EXE or shortcut to return to the running monitor. The app opens a loopback-only dashboard in the default browser and starts a local session automatically. Use the shortcut instead of bookmarking the temporary URL. Closing the tab keeps collecting. **Quit → Quit monitor** flushes the current minute and stops collection. Reopen after Windows sign-in. The PC must be awake for continuous data.
+
+The Windows profile is in `%LOCALAPPDATA%\CloudCoreSoft\NetFlowMonitor\windows.json` and history is in the adjacent `history` folder. Keep this directory private, including the temporary session file. The Windows UI supports one uplink per running collector. Use distinct names when changing uplinks because history is grouped by label. The current defaults are 100 IPs per direction per minute, 30 days and 512 MiB for database pages. The Container environment table below applies only to the router image.
+
+**Update or remove** — Quit the monitor before upgrading or uninstalling. Back up the data folder after shutdown. Run the new Setup.exe in the same Windows account or replace the portable EXE. Windows Installed Apps removes the installed program and shortcuts while retaining local history. If retiring the collector, remove only its own router target and dedicated firewall allowance.
+
+## RouterOS Container · x86-64
+
+This deployment hosts the database and HTTPS dashboard on the router. No PC needs to stay online. It targets RouterOS 7.23.4 and was exercised on x86-64 CHR with a routed VLAN. The following installation steps apply only to this deployment.
 
 রিলিজ থেকে `Setup-BN.html`, `cloudcore-netflow-amd64.tar` ও `SHA256SUMS.txt` নিন। সেটআপ পেজটি ডাউনলোড করে ব্রাউজারে খুলুন। এটি অফলাইনে চলবে। পাসওয়ার্ডটি তৈরি হওয়ার পর নিরাপদে রাখুন। শুধুমাত্র TAR ফাইলটি রাউটারের Files-এ আপলোড করলেই হবে। পেজের দুটি কমান্ড ব্লক আলাদাভাবে চালান।
 
@@ -87,7 +104,19 @@ Back up the database after a clean stop. Retain the existing cc-history mount, e
 
 ## Build and verify
 
-Use Go 1.26.12 or compatible and Python 3.11+. Run these commands from this directory.
+Use Go 1.26.12 or compatible and Python 3.11+. Run commands from this directory.
+
+For Windows builds, put NSIS 3.13 and go-winres v0.3.3 on PATH. The verification script installs, checks, launches twice and uninstalls in a clean user profile. Set `-Expected 10` or `-Expected 11` to assert the Windows version. The GitHub workflow runs the x64 installer under Windows 11 Arm's x64 emulation.
+
+```powershell
+go install github.com/tc-hib/go-winres@v0.3.3
+go vet -tags desktop ./...
+go test -tags desktop -count=1 ./...
+python windows/build.py
+./windows/verify.ps1
+```
+
+For the RouterOS archive run the following commands.
 
 ```sh
 go mod verify
@@ -96,4 +125,4 @@ go test -count=1 ./...
 python build.py
 ```
 
-The build cross-compiles a static Linux AMD64 executable and assembles a reproducible Docker archive in bin. It checks the executable type, image digests, publisher metadata and offline setup branding. The image includes dependency license notices. Dashboard About and the setup page show **Publisher: CloudCoreSoft**. No Windows application or runtime installer is required.
+This build cross-compiles a static Linux AMD64 executable and assembles a reproducible Docker archive in bin. It checks the executable type, image digests, publisher metadata and offline setup branding. The image includes dependency license notices. Dashboard About and the setup page show **Publisher: CloudCoreSoft**.
