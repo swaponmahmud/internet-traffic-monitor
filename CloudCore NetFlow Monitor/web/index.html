@@ -60,23 +60,11 @@
             <h2 id="scope">All remote IPs</h2>
             <p id="subtitle">Waiting for the first completed minute</p>
           </div>
+          <div class="legend" role="group" aria-label="Traffic directions">
+            <span class="download">Download</span>
+            <span class="upload">Upload</span>
+          </div>
           <button id="back" hidden>Show all IPs</button>
-        </div>
-        <div class="metrics">
-          <div>
-            <span><i class="dot down"></i>Download <small>RX</small></span
-            ><strong id="rx">—</strong>
-            <p id="dr">From remote IPs</p>
-          </div>
-          <div>
-            <span><i class="dot up"></i>Upload <small>TX</small></span
-            ><strong id="tx">—</strong>
-            <p id="ur">To remote IPs</p>
-          </div>
-          <div>
-            <span>Data transferred</span><strong id="volume">—</strong>
-            <p id="coverage">No saved minutes</p>
-          </div>
         </div>
         <div class="graph" id="graph">
           <svg id="plot" role="img" aria-label="Download and upload history"></svg>

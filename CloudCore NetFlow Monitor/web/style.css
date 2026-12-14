@@ -121,7 +121,8 @@ header {
 .select,
 .foot,
 .badge,
-.metrics span {
+.legend,
+.legend span {
   display: flex;
   align-items: center;
 }
@@ -179,8 +180,7 @@ td button {
   padding: 0 12px;
   min-height: 29px;
 }
-.badge i,
-.dot {
+.badge i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -262,43 +262,29 @@ select {
   font-size: 13px;
   line-height: 1.6;
 }
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: 20px 0;
+.legend {
+  gap: 20px;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
 }
-.metrics > div {
-  padding: 0 24px;
-}
-.metrics > div + div {
-  border-left: 1px solid var(--line);
-}
-.metrics span {
-  font-weight: 550;
+.legend span {
   gap: 8px;
 }
-.metrics small {
-  font-size: 11px;
-  letter-spacing: 1px;
-}
-.metrics strong {
-  display: block;
-  margin-top: 5px;
-  font-weight: 640;
-  font-size: clamp(20px, 2.35vw, 30px);
-  line-height: 1.35;
-  letter-spacing: -0.6px;
-}
-.down {
+.legend span::before {
+  content: "";
+  width: 22px;
+  height: 3px;
+  border-radius: 3px;
   background: var(--blue);
 }
-.up {
+.legend .upload::before {
   background: var(--up);
 }
 .graph {
-  height: 268px;
+  height: 304px;
   position: relative;
-  margin: 8px 22px 0;
+  margin: 16px 22px 0;
   touch-action: pan-y;
 }
 #plot {
@@ -526,8 +512,9 @@ dt {
   .intro {
     margin-top: 22px;
   }
-  .metrics > div {
-    padding: 0 14px;
+  .legend {
+    margin-left: 0;
+    gap: 14px;
   }
   .graph {
     margin-inline: 14px;
@@ -537,18 +524,9 @@ dt {
   td svg {
     display: none;
   }
-  .metrics small {
-    display: none;
-  }
   th,
   td {
     padding-inline: 12px;
-  }
-  .metrics p {
-    font-size: 11px;
-  }
-  .metrics strong {
-    font-size: 19px;
   }
 }
 @media (max-width: 540px) {
@@ -603,23 +581,8 @@ dt {
   h1 {
     font-size: 24px;
   }
-  .metrics {
-    grid-template-columns: 1fr 1fr;
-    row-gap: 16px;
-    margin: 16px 0;
-  }
-  .metrics > div:nth-child(3) {
-    grid-column: span 2;
-    border: 0;
-  }
-  .metrics > div:nth-child(3) strong {
-    font-size: 19px;
-  }
-  .metrics > div {
-    padding: 0 12px;
-  }
-  .metrics span {
-    font-size: 13px;
+  .legend span::before {
+    width: 15px;
   }
   .chart .head p {
     font-size: 12px;

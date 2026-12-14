@@ -165,18 +165,11 @@ function render(r) {
   $("scope").textContent = r.IP || "All remote IPs";
   $("subtitle").textContent =
     r.Link +
-    " · Average over recorded minutes · " +
+    " · " +
     stamp(r.Series[0].Time, true) +
     " – " +
     stamp(r.End, true);
   $("back").hidden = !r.IP;
-  $("rx").textContent = rate(r.RX, r.Minutes);
-  $("tx").textContent = rate(r.TX, r.Minutes);
-  $("dr").textContent = r.Minutes ? bytes(r.RX) + " received" : "From remote IPs";
-  $("ur").textContent = r.Minutes ? bytes(r.TX) + " sent" : "To remote IPs";
-  $("volume").textContent = r.Minutes ? bytes(r.TX + r.RX) : "—";
-  $("coverage").textContent =
-    fmt(r.Minutes) + " of " + fmt((r.Step * r.Series.length) / 60) + " min recorded";
   $("interval").textContent =
     (r.Step >= 3600 ? r.Step / 3600 + " hour" : r.Step / 60 + " min") +
     " intervals · Gaps indicate missing observations";

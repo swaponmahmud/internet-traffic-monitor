@@ -224,6 +224,15 @@ func TestWeb(t *testing.T) {
 			if strings.Index(w.Body.String(), "/curve.js") < 0 || strings.Index(w.Body.String(), "/curve.js") >= strings.Index(w.Body.String(), "/app.js") {
 				t.Fatal("chart scripts missing or in the wrong order")
 			}
+			page := w.Body.String()
+			if strings.Contains(page, "Data transferred") || strings.Contains(page, `class="metrics"`) {
+				t.Fatal("unexpected transfer summary on the chart")
+			}
+			for _, label := range []string{`id="plot"`, `class="legend"`, ">Download</span>", ">Upload</span>"} {
+				if !strings.Contains(page, label) {
+					t.Fatal("missing chart element", label)
+				}
+			}
 		} else if tc.path == "/curve.js" {
 			if !strings.Contains(w.Body.String(), "function trafficCurve(") || !strings.Contains(w.Header().Get("Content-Type"), "javascript") {
 				t.Fatal("missing chart renderer")
