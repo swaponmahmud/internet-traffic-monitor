@@ -94,14 +94,10 @@ function draw() {
     );
   }
   ["r", "t"].forEach((cls, j) => {
-    let d = "";
+    const d = trafficCurve(values.map((v) => v && y(v[j])), x);
     values.forEach((v, i) => {
-      if (!v) return;
-      const a = x(i),
-        b = y(v[j]);
-      d += (values[i - 1] ? " L" : " M") + a + " " + b;
-      if (!values[i + 1] || !values[i - 1])
-        plot.append(svg("circle", { cx: a, cy: b, r: 3.2, class: "c" + cls }));
+      if (v && (!values[i + 1] || !values[i - 1]))
+        plot.append(svg("circle", { cx: x(i), cy: y(v[j]), r: 3.2, class: "c" + cls }));
     });
     plot.append(svg("path", { class: cls, d }));
   });
@@ -114,7 +110,10 @@ function draw() {
         : "Waiting for a completed minute of matching IPFIX records.",
   );
   const line = svg("line", { y1: top, y2: base, class: "cursor", visibility: "hidden" });
-  plot.append(line);
+  const markers = ["cr", "ct"].map((cls) =>
+    svg("circle", { r: 4.2, class: cls + " sample", visibility: "hidden" }),
+  );
+  plot.append(line, ...markers);
   plot.onpointermove = plot.onpointerdown = (e) => {
     const dx = e.clientX - plot.getBoundingClientRect().left;
     const i = Math.min(
@@ -126,6 +125,12 @@ function draw() {
     line.setAttribute("x1", x(i));
     line.setAttribute("x2", x(i));
     line.setAttribute("visibility", "visible");
+    markers.forEach((dot, j) => {
+      dot.setAttribute("visibility", values[i] ? "visible" : "hidden");
+      if (!values[i]) return;
+      dot.setAttribute("cx", x(i));
+      dot.setAttribute("cy", y(values[i][j]));
+    });
     tip.textContent =
       stamp(v.Time, true) +
       " – " +
@@ -150,6 +155,7 @@ function draw() {
   plot.onpointerleave = () => {
     $("tip").hidden = true;
     line.setAttribute("visibility", "hidden");
+    markers.forEach((dot) => dot.setAttribute("visibility", "hidden"));
   };
 }
 new ResizeObserver(draw).observe($("graph"));

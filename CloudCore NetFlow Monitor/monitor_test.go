@@ -203,6 +203,7 @@ func TestWeb(t *testing.T) {
 		want         int
 	}{
 		{"/", "10.0.1.1", "", 401}, {"/", "192.0.2.1", "only-for-unit-tests", 403}, {"/", "10.0.1.1", "only-for-unit-tests", 200},
+		{"/curve.js", "10.0.1.1", "only-for-unit-tests", 200},
 		{"/api/report?range=wrong", "10.0.1.1", "only-for-unit-tests", 400},
 		{"/api/report?range=1h&order=rx&link=INT", "10.0.1.1", "only-for-unit-tests", 200},
 	} {
@@ -219,6 +220,13 @@ func TestWeb(t *testing.T) {
 				if !strings.Contains(w.Body.String(), label) {
 					t.Fatal(label)
 				}
+			}
+			if strings.Index(w.Body.String(), "/curve.js") < 0 || strings.Index(w.Body.String(), "/curve.js") >= strings.Index(w.Body.String(), "/app.js") {
+				t.Fatal("chart scripts missing or in the wrong order")
+			}
+		} else if tc.path == "/curve.js" {
+			if !strings.Contains(w.Body.String(), "function trafficCurve(") || !strings.Contains(w.Header().Get("Content-Type"), "javascript") {
+				t.Fatal("missing chart renderer")
 			}
 		} else if tc.want == 200 && !json.Valid(w.Body.Bytes()) {
 			t.Fatal(w.Body.String())

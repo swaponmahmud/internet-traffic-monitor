@@ -123,7 +123,7 @@ func dashboard(h *history, s *stats, platform, controls string) http.Handler {
 		if path == "/" {
 			path = "/index.html"
 		}
-		if path != "/index.html" && path != "/style.css" && path != "/app.js" {
+		if path != "/index.html" && path != "/style.css" && path != "/curve.js" && path != "/app.js" {
 			http.NotFound(w, r)
 			return
 		}

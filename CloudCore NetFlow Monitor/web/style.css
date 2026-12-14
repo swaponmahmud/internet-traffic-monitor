@@ -314,6 +314,15 @@ select {
 #plot .grid {
   stroke: var(--line);
 }
+#plot path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#plot .sample {
+  stroke: var(--sheet);
+  stroke-width: 1.6;
+  pointer-events: none;
+}
 #plot .r {
   stroke: var(--blue);
   fill: none;
