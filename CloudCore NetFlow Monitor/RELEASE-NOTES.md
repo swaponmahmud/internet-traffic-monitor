@@ -1,23 +1,23 @@
-# CloudCore NetFlow Monitor 1.2.1 for Windows
+# CloudCore NetFlow Monitor 1.2.2 for Windows
 
 Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
 
-**গ্রাফের আপডেট** — মোট ট্রাফিক ও আলাদা IP-এর গ্রাফে ডাউনলোড আর আপলোডের বাঁক এখন মসৃণ। কোনো সময়ের আসল মান দেখতে গ্রাফে মাউস নিন বা ট্যাপ করুন। ডাটা না থাকলে ওই অংশ ফাঁকা থাকবে।
+**ট্রাফিক গ্রাফ** থেকে Data transferred ও সংখ্যার সারি সরানো হয়েছে। নীল রেখা ডাউনলোড আর কমলা রেখা আপলোড দেখায়। নির্দিষ্ট সময়ে কত স্পিড ছিল দেখতে গ্রাফে মাউস নিন বা ট্যাপ করুন।
 
 ## What changed
 
-- Both the uplink and individual IP charts now use smooth curves. Each curve passes through the recorded values, preserves peaks and stays between adjacent measurements.
-- Hover or tap to highlight download and upload values at the selected time. Missing intervals remain blank.
-- This update changes only chart rendering. Existing history, rankings, rates, CSV output and MikroTik settings stay the same.
+- Uplink and individual IP charts now put the download and upload curves directly below the chart title, with a compact legend.
+- The chart has more vertical space on desktop. Hover or tap for the rates at each recorded interval.
+- The transfer summary has been removed from the chart. Top IP rankings, search, CSV export, connection settings and history are unchanged.
 
 ## Install or update
 
-1. Check the Windows downloads against **SHA256SUMS-Windows.txt**. **Setup.exe** installs the app and creates a desktop shortcut. **CloudCoreNetFlow.exe** is the standalone alternative. Both contain the native x64 application and SQLite.
-2. For an upgrade, choose **Quit → Quit monitor**, back up `%LOCALAPPDATA%\CloudCoreSoft\NetFlowMonitor` after shutdown and run the installer in the same Windows account. Reopen the desktop shortcut to start a new local browser session. UDP exports can be missed while the collector is stopped.
-3. For a first installation, configure the IPFIX source, PC address, port, uplink and ifIndex under **Connection**. See **README.md** for RouterOS setup and firewall guidance.
+1. Check the Windows files against **SHA256SUMS-Windows.txt**. Use **Setup.exe** for the desktop shortcut or **CloudCoreNetFlow.exe** for standalone use. The x64 application includes its runtime and SQLite.
+2. To update, use **Quit → Quit monitor** and back up `%LOCALAPPDATA%\CloudCoreSoft\NetFlowMonitor` after shutdown. Install in the same Windows account and reopen the desktop shortcut. UDP exports can be missed while the collector is stopped.
+3. For a new installation, use **Connection** to specify the IPFIX source, PC address, UDP port, uplink and ifIndex. See **README.md** for RouterOS and firewall guidance.
 
 ## Limits and verification
 
-- Curves illustrate the space between measured intervals. The one-hour chart uses one-minute observations. Longer ranges aggregate intervals. The separate 2 GB detailed history and 512 MiB summary retain up to 30 days, subject to space and the existing address limits.
-- The x64 installer was tested on Windows 10 Pro and [Windows 11 Enterprise using x64 emulation](https://github.com/swaponmahmud/internet-traffic-monitor/actions/runs/49341418243). The Windows files carry CloudCoreSoft version metadata and are unsigned.
-- This release targets Windows. The [RouterOS container and setup wizard](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/cloudcore-netflow-monitor-v1.1.0) remain available separately.
+- The one-hour chart uses one-minute observations. Longer ranges group observations together. Missing observations remain gaps. Storage and traffic volume can limit how far back individual IP charts go.
+- Tested on Windows 10 Pro and [Windows 11 Enterprise under x64 emulation](https://github.com/swaponmahmud/internet-traffic-monitor/actions/runs/49347269095). The files carry CloudCoreSoft version metadata and are unsigned.
+- This release targets Windows. The [RouterOS container and offline wizard](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/cloudcore-netflow-monitor-v1.1.0) remain available separately.

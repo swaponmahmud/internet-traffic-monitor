@@ -1,6 +1,6 @@
 # CloudCore NetFlow Monitor
 
-Version 1.2.1 for Windows · Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
+Version 1.2.2 for Windows · Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
 
 Rank remote IPs on a routed uplink using MikroTik IPFIX. Choose **Windows** to store the history on a PC, or **RouterOS Container** to run the collector on the router. Use one deployment for a given target.
 
@@ -19,7 +19,7 @@ The Windows profile is in `%LOCALAPPDATA%\CloudCoreSoft\NetFlowMonitor\windows.j
 
 ### Windows IP history
 
-**গ্রাফের রেখা মসৃণ করা হয়েছে।** যেকোনো সময়ে মাউস নিলে বা ট্যাপ করলে ওই সময়ের ডাউনলোড ও আপলোডের মান দেখা যায়। যে সময়ে ডাটা নেই সেখানে রেখা ফাঁকা থাকবে।
+**ট্রাফিক গ্রাফে** নীল রেখা ডাউনলোড আর কমলা রেখা আপলোড দেখায়। কোনো সময়ের স্পিড দেখতে গ্রাফে মাউস নিন বা ট্যাপ করুন। যে সময়ে ডাটা নেই সেখানে রেখা ফাঁকা থাকবে।
 
 **কোনো IP-এর গ্রাফ দেখতে** তালিকা থেকে IP চাপুন অথবা **Find an exact IP** ঘরে ঠিকানা লিখে Enter দিন। **1h** বেছে নিলে প্রতি মিনিটের হিসাব দেখা যাবে। আপডেটের পর থেকে IP শীর্ষ তালিকা থেকে সরে গেলেও তার হিসাব থাকে। আগের সংস্করণে যে মিনিটগুলোর হিসাব রাখা হয়নি সেগুলো ফাঁকা থাকবে।
 
@@ -100,12 +100,12 @@ For multiple uplinks, set the cc-config environment value `FLOW_INTERFACES` to e
 
 ## Reading the charts
 
-Windows 1.2.1 connects consecutive samples with a smooth curve that passes through each recorded value and stays between adjacent values. Hover or tap to highlight the nearest recorded interval. Empty intervals remain gaps. The curve is a visual guide between measurements. Rates, totals, history, ranking and CSV data retain their original precision.
+The Windows dashboard shows the download and upload curves with a compact color legend. Hover or tap to read the rates for an interval. Both the uplink and individual IP charts omit the transfer summary. The smooth curve passes through each recorded value and stays between adjacent values. Empty intervals remain gaps. Rankings, stored history and CSV data retain their original precision.
 
 IPFIX on the upstream VLAN uses the source of inbound flows and destination of outbound flows. Local clients are not the ranking key. IPv4 and IPv6 unicast peers are supported. Ordinary exports can also include the router's own traffic. CPU-bypassed traffic, lost UDP exports and missing templates can produce gaps or undercounts. See [MikroTik Traffic Flow](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/traffic-flow/).
 
 - Each point uses received flow bytes assigned to the **minute of receipt**. A timeout may move traffic into a later minute. These rates are estimates, not packet-level peaks. There is no payload capture or continuous Torch.
-- **Latest minute** ranks remote IPs by average bit rate during the last saved minute and shows its timestamp. **Period total** ranks them by saved bytes in the selected range. Sort either direction by clicking Download or Upload. The graph and summary always follow the time range and the IP you select.
+- **Latest minute** ranks remote IPs by average bit rate during the last saved minute and shows its timestamp. **Period total** ranks them by saved bytes in the selected range. Sort either direction by clicking Download or Upload. The graph follows the time range and the IP you select.
 - The latest completed minute becomes available after the next write. Views group by 1 minute, 5 minutes, 1 hour and 4 hours. Average speeds divide by recorded minutes only. CSV contains UTC bucket starts, recorded minutes and exact received byte counters. Display units use decimal bits and bytes.
 - The summary retains all matched byte totals plus the union of the leading 100 addresses in each direction and any observed pins. Ranking over longer periods sums these retained records. On RouterOS, pin important peers before monitoring to retain observations outside the top IPs. Windows 1.2.0 uses the separate IP history described above.
 - The in-memory minute tracks up to 100,000 distinct peers per link plus pins. The report ranking considers up to 250,000 distinct retained peers starting with the newest minute. The UI flags truncation. Exact address queries still search all saved samples. Alerts are in-page only.
