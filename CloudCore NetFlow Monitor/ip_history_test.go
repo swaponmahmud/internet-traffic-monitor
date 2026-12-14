@@ -68,7 +68,7 @@ func TestIPContinuity(t *testing.T) {
 	}
 	for key := range periods {
 		r := query(low, key)
-		if r.RX != 20005 || r.TX != 3 || r.Minutes != 4 || r.LinkMinutes != 6 || r.DetailedMinutes != 4 || r.IdleMinutes != 1 {
+		if r.RX != 20005 || r.TX != 3 || r.Minutes != 4 || r.LinkMinutes != 6 || r.DetailedMinutes != 4 || r.DetailedFrom != now.Unix()-360 || r.IdleMinutes != 1 {
 			t.Fatalf("wrong IP history for %s: %d/%d, %d minutes, %d idle", key, r.RX, r.TX, r.Minutes, r.IdleMinutes)
 		}
 		if r.Top[0].IP != remote || len(r.LatestTop) != 1 {

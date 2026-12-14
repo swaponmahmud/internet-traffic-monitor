@@ -229,6 +229,7 @@ type report struct {
 	totals
 	Minutes, Trimmed, Overflow                int
 	LinkMinutes, DetailedMinutes, IdleMinutes int
+	DetailedFrom                              int64
 	DetailError                               bool
 	PartialRank                               bool
 	Latest                                    int64
@@ -318,6 +319,7 @@ func (h *history) query(ctx context.Context, link, sortBy string, p period, sele
 				}
 				if flags&2 == 0 {
 					r.DetailedMinutes++
+					r.DetailedFrom = ts // Rows arrive newest first.
 					if !seen {
 						r.IdleMinutes++
 						seen = true // Complete minute, no IPFIX record for this address.

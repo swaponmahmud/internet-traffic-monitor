@@ -179,12 +179,14 @@ function render(r) {
   const coverage = [];
   if (detailed && r.IP) {
     if (r.DetailError) coverage.push("Could not read detailed history. Showing saved rankings only.");
+    if (r.DetailedFrom)
+      coverage.push("First full IP record in this range · " + stamp(r.DetailedFrom, true) + ".");
     if (r.Minutes) {
       coverage.push(
         fmt(r.Minutes) + " of " + fmt(r.LinkMinutes) + " recorded uplink minutes available for this IP.",
       );
       if (r.IdleMinutes)
-        coverage.push(fmt(r.IdleMinutes) + " min with no reported traffic are shown as zero.");
+        coverage.push("Zero reported traffic in " + fmt(r.IdleMinutes) + " min.");
       if (r.Minutes < r.LinkMinutes)
         coverage.push("Gaps include older or incomplete minutes without this IP.");
     } else if (r.LinkMinutes) {
@@ -201,7 +203,12 @@ function render(r) {
         fmt(r.Trimmed) +
         " minutes exceeded the per-minute ranking limit.",
     );
-  if (r.Overflow || r.PartialRank) messages.push("Peer capacity reached. Rankings may be incomplete.");
+  if (r.Overflow)
+    messages.push(
+      "Incomplete IP records in " + fmt(r.Overflow) +
+      " min. This can happen during updates or when the address limit is reached.",
+    );
+  if (r.PartialRank) messages.push("Address limit reached for the period ranking.");
   if (r.Alerts.length && r.End - r.Latest <= 180)
     messages.push(
       "Threshold " +
