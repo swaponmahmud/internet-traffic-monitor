@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="bn"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="{{PUBLISHER}}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>CloudCore NetFlow Monitor · MikroTik সেটআপ</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.65 'Segoe UI','Nirmala UI',sans-serif;color:#172c49;background:#f2f6fc;margin:0}
+main{max-width:860px;margin:auto;padding:20px}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:23px;margin:0;letter-spacing:-.5px}h2{font-size:19px;margin:0 0 9px}p{margin:6px 0 12px}
+section,dialog{background:white;padding:22px;border:1px solid #dae3ee;border-radius:16px;margin:16px 0}
+dialog{margin:auto;width:min(420px,90vw)}dialog::backdrop{background:#061a3860}
+a{color:#145bc1}button,input,textarea{font:inherit;border:1px solid #c3d4e6;border-radius:9px;background:white;color:inherit;padding:8px 12px}
+button{cursor:pointer;font-weight:600}button:hover{background:#edf3fe}button.primary{background:#1262de;color:white}
+label{display:block}input:not([type=checkbox]),textarea{display:block;width:100%;margin-top:5px}
+input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+input,textarea,pre,output{font:14px/1.6 Consolas,monospace}pre,output{background:#f1f6fd;display:block;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px}
+textarea{height:170px;white-space:pre;overflow:auto}small{color:#546880}#warning{color:#97370b}#password{background:#eaf6ed;color:#155645}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:13px}
+hr{border:0;border-top:1px solid #d6e0ee;margin:20px 0}nav{margin-top:12px}strong{color:#133f82}
+</style></head>
+<body><main>
+<header><h1>CloudCore NetFlow Monitor</h1><button id="about">About</button></header>
+<small>MikroTik RouterOS 7.23.4 · x86-64 · v{{VERSION}}</small>
+<section><h2>১. রাউটার প্রস্তুত করুন</h2>
+<p>এই পেজটি অফলাইনে কমান্ড তৈরি করে। রাউটারে কিছু পাঠায় না। লাইভ রাউটারে পরিবর্তনের আগে ব্যাকআপ নিন ও রক্ষণাবেক্ষণের সময় ঠিক করুন।</p>
+<pre>/system/device-mode/print
+/system/package/print where name="container"
+/interface/vlan/print
+/ip/traffic-flow/print
+/ip/traffic-flow/target/print</pre>
+<p><strong>Container বন্ধ থাকলে</strong> সরাসরি পাওয়ার কন্ট্রোলের ব্যবস্থা করে নির্ধারিত সময়ে <code>/system/device-mode/update container=yes</code> চালান। x86-এ প্রদর্শিত সময়ের মধ্যে রাউটারের পাওয়ার বন্ধ করে আবার চালু করতে হবে। এতে সংযোগ সাময়িকভাবে বন্ধ থাকবে। সাধারণ reboot দিয়ে এই পরিবর্তন কার্যকর হবে না।</p>
+<p>প্যাকেজে <strong>XA</strong> থাকলে সেটি এখনও ইনস্টল হয়নি। মাইক্রোটিকের <a href="https://mikrotik.com/download/archive" rel="noopener" target="_blank">অফিসিয়াল আর্কাইভ</a> থেকে চালু RouterOS সংস্করণের x86 Extra packages-এ থাকা container NPK নিন। Files-এর মূল ফোল্ডারে শুধু ওই NPK আপলোড করে নির্ধারিত সময়ে স্বাভাবিক reboot দিন। পুনরায় পরীক্ষা করে <code>container: yes</code> ও ইনস্টল করা প্যাকেজ নিশ্চিত করুন।</p>
+<p>ইন্টারনেটমুখী VLAN-এর নাম দেখে নিচের উদাহরণে <code>INT</code> বদলে নিন। ফলাফলে <code>name=</code> এর OID-এর শেষ সংখ্যাটি ifIndex। এটি VLAN ID বা প্রথম কলামের সারি নম্বর নয়।</p>
+<pre>/interface/print oid where name="INT"</pre>
+</section>
+<section><h2>২. সঠিক ইন্টারফেস ও ঠিকানা দিন</h2>
+<p>মোট ৩০ দিন পর্যন্ত ইতিহাস থাকবে। ডেটাবেসের সীমা ৫১২ MiB। ডিস্কের জায়গা ও CPU লোড নজরে রাখুন। কোনো ডিস্ক ফরম্যাট করতে হবে না।</p>
+<form id="config">
+<div class="grid">
+<label>VLAN-এর আসল নাম<input required id="vlan" placeholder="উদাহরণ INT" maxlength="40"></label>
+<label>ifIndex<input required id="idx" type="number" min="1" max="4294967295" placeholder="OID-এর শেষ সংখ্যা"></label>
+<label>যে IP থেকে ড্যাশবোর্ড দেখবেন<input required id="admin" placeholder="ম্যানেজমেন্ট IPv4"></label>
+<label>Container-এর জন্য খালি /30 নেটওয়ার্ক<input required id="subnet" value="172.31.255.0/30"></label>
+<label>অ্যালার্ট সীমা (Mbps, ০ হলে বন্ধ)<input type="number" id="threshold" min="0" max="1000000" value="100" required></label>
+<label>সবসময় হিসাব রাখার IP (ঐচ্ছিক)<input id="pins" placeholder="একাধিক হলে কমা দিয়ে লিখুন"></label>
+</div>
+<hr>
+<label><input type="checkbox" id="ready" required> নির্বাচিত সাবনেটটি খালি, ম্যানেজমেন্ট IP বিশ্বস্ত এবং আগে থেকে কোনো Traffic Flow target নেই।</label>
+<p><small>আগে থেকেই Traffic Flow চালু থাকলে README-এর Existing exporter অংশ দেখুন। রাউটারটিতে আগে থেকেই কোনো অ্যাপ থাকলে এই নতুন ইনস্টলেশন পদ্ধতি দিয়ে সেটি আপডেট করবেন না।</small></p>
+<button class="primary" id="generate">কমান্ড ও নতুন পাসওয়ার্ড তৈরি করুন</button>
+<p id="warning" role="alert"></p></form>
+</section>
+<div id="result" hidden>
+<section><h2>৩. লগইন তথ্য এখনই সংরক্ষণ করুন</h2>
+<p id="address"></p><output id="password"></output>
+<p>পাসওয়ার্ড ম্যানেজারে রাখুন। এই পেজ বন্ধ করলে বা আবার তৈরি করলে আগের পাসওয়ার্ড দেখা যাবে না। কমান্ডে শুধু পাসওয়ার্ডের SHA-256 হ্যাশ থাকবে।</p>
+</section>
+<section><h2>৪. Container ইনস্টল করুন</h2>
+<p>প্রকাশিত checksum মিলিয়ে <code>cloudcore-netflow-amd64.tar</code> Files-এর মূল ফোল্ডারে তুলুন। কমান্ড পড়ে WinBox → New Terminal-এ পুরো ব্লকটি একবার চালান। কোনো ধাপে ত্রুটি হলে থামুন।</p>
+<textarea readonly id="install" aria-label="ইনস্টলেশন কমান্ড"></textarea>
+<nav><button data-copy="install">কপি করুন</button><button data-save="install">cc-install.rsc</button></nav>
+<p>ইমেজটি extract শেষ হলে <code>/container/print</code> এ <strong>S</strong> দেখাবে। এরপর চালান</p>
+<pre>/container/start [find where name="cc-flow"]
+/container/print
+/log/print where message~"certificate SHA256"</pre>
+<p>বিশ্বস্ত ম্যানেজমেন্ট নেটওয়ার্ক থেকে HTTPS ঠিকানায় যান। লগের SHA256 ও ব্রাউজারের সার্টিফিকেটের fingerprint মিলিয়ে তারপর লগইন করুন। WAN থেকে কোনো পোর্ট খুলবেন না।</p>
+</section>
+<section><h2>৫. IPFIX চালু করুন</h2>
+<p>ড্যাশবোর্ড চালু হওয়ার পর এই ব্লকটি চালান। এটি রাউটারের Traffic Flow সেটিং বদলাবে। নমুনা দেখা দিতে কয়েক মিনিট লাগতে পারে।</p>
+<textarea readonly id="enable" aria-label="ট্রাফিক ফ্লো কমান্ড"></textarea>
+<nav><button data-copy="enable">কপি করুন</button><button data-save="enable">cc-enable.rsc</button></nav>
+<p>প্রথমে কম ব্যস্ত সময়ে পরীক্ষা করুন। CPU বেশি হলে শুধুমাত্র এই নতুন সেটআপে <code>/ip/traffic-flow/set enabled=no</code> দিয়ে এক্সপোর্ট বন্ধ করুন।</p>
+</section></div>
+<dialog id="info"><h2>CloudCore NetFlow Monitor</h2><p>Version {{VERSION}}</p><p>Publisher: {{PUBLISHER}}</p><a href="{{URL}}" target="_blank" rel="noopener noreferrer">{{URL}}</a><form method="dialog"><button>বন্ধ করুন</button></form></dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+$('about').onclick=()=>$('info').showModal();
+const ipv4=s=>s.split('.').length===4&&s.split('.').every(n=>/^(0|[1-9][0-9]{0,2})$/.test(n)&&Number(n)<256)&&+s.split('.')[0]>0&&+s.split('.')[0]<224&&+s.split('.')[0]!==127;
+const hex=bytes=>Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('');
+$('config').oninput=()=>{$('result').hidden=true;$('warning').textContent=''};
+$('config').onsubmit=async e=>{
+ e.preventDefault();
+ $('result').hidden=true;
+ try{
+ const name=$('vlan').value.trim(),idx=Number($('idx').value),admin=$('admin').value.trim();
+ const network=$('subnet').value.trim().replace(/\/30$/,'');
+ const oct=network.split('.').map(Number),last=oct[3],prefix=oct.slice(0,3).join('.')+'.';
+ if(!/^[A-Za-z0-9_ .-]{1,40}$/.test(name)||!Number.isInteger(idx)||idx<=0)throw Error('VLAN নাম ও ifIndex যাচাই করুন। নামের জন্য ইংরেজি অক্ষর, সংখ্যা, স্পেস, ডট, ড্যাশ বা আন্ডারস্কোর ব্যবহার করুন।');
+ if(!ipv4(admin)||!ipv4(network)||last%4!==0||!(oct[0]===10||oct[0]===172&&oct[1]>=16&&oct[1]<=31||oct[0]===192&&oct[1]===168))throw Error('একটি বৈধ ম্যানেজমেন্ট IPv4 ও প্রাইভেট /30 নেটওয়ার্ক দিন।');
+ if(admin.startsWith(prefix)&&+admin.split('.')[3]>=last&&+admin.split('.')[3]<=last+3)throw Error('ম্যানেজমেন্ট IP অন্য সাবনেটে থাকতে হবে।');
+ const pins=$('pins').value.split(',').map(v=>v.trim()).filter(Boolean);
+ if(pins.length>64||pins.some(ip=>!ipv4(ip)&&!valid6(ip)))throw Error('সর্বোচ্চ ৬৪টি বৈধ IPv4 বা IPv6 ঠিকানা দিন।');
+ const gw=prefix+(last+1),host=prefix+(last+2);
+ const pass=hex(crypto.getRandomValues(new Uint8Array(20)));
+ const hash=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pass))));
+ const vars={FLOW_HOST:host,FLOW_ADMIN_CIDR:admin+'/32',FLOW_EXPORTER:gw,FLOW_AUTH_HASH:hash,FLOW_INTERFACES:name+'='+idx,FLOW_ALERT_MBPS:String(Number($('threshold').value))};
+ if(pins.length)vars.FLOW_PIN=pins.join(',');
+ const guard=[
+ '{',
+ ':if ([:len [/interface/vlan/find where name="'+name+'"]] = 0) do={ :error "Check the VLAN name" }',
+ ':if ([/ip/traffic-flow/get enabled] || ([:len [/ip/traffic-flow/target/find]] > 0)) do={ :error "Existing exporter. See README." }'
+ ];
+ const install=guard.concat([
+ ':if (![/system/device-mode/get container]) do={ :error "Container mode is off" }',
+ ':if ([:len [/file/find where name="cloudcore-netflow-amd64.tar"]] = 0) do={ :error "Upload the image first" }',
+ ':if ([:len [/interface/find where name="cc-flow"]] > 0) do={ :error "cc-flow interface already exists" }',
+ ':if ([:len [/container/find where name="cc-flow"]] > 0) do={ :error "Container already exists" }',
+ ':if ([:len [/container/envs/find where list="cc-config"]] > 0) do={ :error "Existing cc-config" }',
+ ':if ([:len [/container/mounts/find where list="cc-data"]] > 0) do={ :error "Existing cc-data" }',
+ ':if (([:len [/file/find where name="cc-root"]] > 0) || ([:len [/file/find where name="cc-history"]] > 0)) do={ :error "Check existing directories" }',
+ '/interface/veth/add name=cc-flow address='+host+'/30 gateway='+gw,
+ '/ip/address/add address='+gw+'/30 interface=cc-flow',
+ '/container/mounts/add list=cc-data src=cc-history dst=/data',
+ ...Object.entries(vars).map(([k,v])=>'/container/envs/add list=cc-config key='+k+' value="'+v+'"'),
+ '/container/add name=cc-flow file=cloudcore-netflow-amd64.tar interface=cc-flow envlists=cc-config mountlists=cc-data root-dir=cc-root logging=yes memory-max=512M start-on-boot=yes',
+ '}'
+ ]);
+ const enable=guard.concat([
+ ':if ([:len [/interface/find where name="cc-flow" and running]] = 0) do={ :error "Start the container first" }',
+ ':if ([/ip/traffic-flow/get packet-sampling]) do={ :error "Sampling is enabled. See README." }',
+ ':if (!([/ip/traffic-flow/ipfix/get bytes] && [/ip/traffic-flow/ipfix/get in-interface] && [/ip/traffic-flow/ipfix/get out-interface] && [/ip/traffic-flow/ipfix/get src-address] && [/ip/traffic-flow/ipfix/get dst-address])) do={ :error "Missing IPFIX fields" }',
+ '/ip/traffic-flow/target/add src-address='+gw+' dst-address='+host+' version=ipfix port=2055 v9-template-refresh=20 v9-template-timeout=1m',
+ '/ip/traffic-flow/set interfaces="'+name+'" active-flow-timeout=1m inactive-flow-timeout=15s enabled=yes',
+ '}'
+ ]);
+ $('install').value=install.join('\n');$('enable').value=enable.join('\n');
+ $('address').textContent='https://'+host+':8443/  ·  Username  monitor';
+ $('password').textContent=pass;$('result').hidden=false;$('result').scrollIntoView();
+ }catch(err){$('warning').textContent=err.message}
+};
+function valid6(ip){if(!/^[0-9a-fA-F:]+$/.test(ip)||!ip.includes(':'))return false;try{return !!new URL('https://['+ip+']/').hostname}catch{return false}}
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{
+ const src=$(b.dataset.copy);src.select();
+ try{await navigator.clipboard.writeText(src.value);b.textContent='কপি হয়েছে'}catch{b.textContent='Ctrl+C চাপুন'}
+ setTimeout(()=>b.textContent='কপি করুন',3000);
+});
+document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([$(b.dataset.save).value+'\n'],{type:'text/plain'}));
+ a.download='cc-'+b.dataset.save+'.rsc';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+});
+</script></body></html>

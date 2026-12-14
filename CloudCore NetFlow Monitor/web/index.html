@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CloudCore NetFlow Monitor</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <div class="brand">
+          <span class="mark"
+            ><svg
+              viewBox="0 0 36 36"
+              fill="none"
+              stroke="currentColor"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+              stroke-width="3"
+            >
+              <path d="M5 23h5l6-14 6 18 4-12h5" /></svg></span
+          ><span>CloudCore <b>NetFlow</b><span class="wide"> Monitor</span></span>
+        </div>
+        <div class="right">
+          <button id="health" class="badge"><i></i><span>Connecting</span></button
+          ><button id="about" class="plain">About</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1>Traffic overview</h1>
+          <p id="stamp">Checking collector status…</p>
+        </div>
+        <div class="actions">
+          <label class="select"
+            ><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 14v-4h10v4M9 14h6" /></svg
+            ><select id="link" aria-label="Uplink"></select
+          ></label>
+          <div id="range" class="segments" role="group" aria-label="Time range">
+            <button data-range="1h" aria-pressed="true">1h</button><button data-range="24h">24h</button
+            ><button data-range="7d">7d</button><button data-range="30d">30d</button>
+          </div>
+          <button class="square" id="refresh" aria-label="Refresh" title="Refresh">
+            <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6" /></svg>
+          </button>
+        </div>
+      </div>
+      <p id="error" role="alert" class="note" hidden></p>
+      <p id="alert" role="status" class="note" hidden></p>
+      <section class="chart panel">
+        <div class="head">
+          <div>
+            <h2 id="scope">All remote IPs</h2>
+            <p id="subtitle">Waiting for the first completed minute</p>
+          </div>
+          <button id="back" hidden>Show all IPs</button>
+        </div>
+        <div class="metrics">
+          <div>
+            <span><i class="dot down"></i>Download <small>RX</small></span
+            ><strong id="rx">—</strong>
+            <p id="dr">From remote IPs</p>
+          </div>
+          <div>
+            <span><i class="dot up"></i>Upload <small>TX</small></span
+            ><strong id="tx">—</strong>
+            <p id="ur">To remote IPs</p>
+          </div>
+          <div>
+            <span>Data transferred</span><strong id="volume">—</strong>
+            <p id="coverage">No saved minutes</p>
+          </div>
+        </div>
+        <div class="graph" id="graph">
+          <svg id="plot" role="img" aria-label="Download and upload history"></svg>
+          <div id="tip" hidden></div>
+          <div id="empty" class="empty">Waiting for IPFIX data</div>
+        </div>
+        <div class="foot"><span id="interval"></span><span id="tz"></span></div>
+      </section>
+      <section class="panel peers">
+        <div class="head">
+          <div>
+            <h2>Top remote IPs</h2>
+            <p id="rankinfo">Ranked by volume across the selected period</p>
+          </div>
+          <div class="actions">
+            <div class="segments" role="group" aria-label="Ranking interval">
+              <button data-rank="minute" aria-pressed="true">Latest minute</button
+              ><button data-rank="period" aria-pressed="false">Period total</button>
+            </div>
+            <form id="lookup">
+              <input
+                id="ip"
+                placeholder="Find an exact IP"
+                aria-label="Exact remote IP"
+                maxlength="45"
+                spellcheck="false"
+                autocapitalize="off"
+                list="pins"
+                required
+              /><datalist id="pins"></datalist
+              ><button aria-label="Show IP history">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="10" cy="10" r="6" />
+                  <path d="M15 15l6 6" />
+                </svg>
+              </button>
+            </form>
+            <button id="csv" disabled>Export CSV</button>
+          </div>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Remote IP</th>
+                <th><button id="sortRx" data-order="rx">Download ↓</button></th>
+                <th><button id="sortTx" data-order="tx">Upload</button></th>
+                <th>Recorded</th>
+              </tr>
+            </thead>
+            <tbody id="list"></tbody>
+          </table>
+        </div>
+        <div id="none" class="empty">No recorded peers for this period.</div>
+        <div class="foot">
+          <span id="retention"></span><button id="details" class="plain">Collector details</button>
+        </div>
+      </section>
+      <footer>CloudCore NetFlow Monitor <span>v{{VERSION}}</span></footer>
+    </main>
+    <dialog id="aboutBox">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <div class="brand"><span class="mark">C</span></div>
+      <h2>CloudCore NetFlow Monitor</h2>
+      <p>Version {{VERSION}} · Linux x86-64</p>
+      <p class="publisher">Publisher: {{PUBLISHER}}</p>
+      <a href="{{URL}}" target="_blank" rel="noopener noreferrer">{{URL}}</a>
+    </dialog>
+    <dialog id="healthBox">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2>Collector details</h2>
+      <dl id="diagnostics"></dl>
+      <p>
+        Rates use bytes received in each completed minute. Flow export delays can shift peaks. Gaps mean
+        no saved observation. A remote IP can fall outside the retained rankings.
+      </p>
+    </dialog>
+  </body>
+</html>
