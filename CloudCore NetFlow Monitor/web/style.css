@@ -453,7 +453,7 @@ dialog {
 dialog::backdrop {
   background: #091b3670;
 }
-dialog form button {
+dialog > form[method="dialog"] button {
   float: right;
   font-size: 20px;
   padding: 0 10px;

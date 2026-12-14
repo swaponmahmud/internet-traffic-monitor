@@ -401,5 +401,5 @@ $("csv").onclick = () => {
 mark();
 load();
 setInterval(() => {
-  if (!document.hidden) load(false);
+  if (!document.hidden && $("plot")) load(false);
 }, 15000);

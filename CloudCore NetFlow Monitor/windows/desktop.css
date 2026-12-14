@@ -1,0 +1,147 @@
+.connection {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--sheet);
+  margin-top: 22px;
+  border: 1px solid var(--line);
+  padding: 15px 19px;
+  border-radius: 14px;
+}
+#wireIcon {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  background: var(--pale);
+  color: var(--blue);
+  border-radius: 12px;
+  flex: none;
+}
+.connection[data-state="ok"] #wireIcon {
+  background: var(--green);
+  color: var(--good);
+}
+.connection[data-state="warn"] #wireIcon {
+  background: var(--cream);
+  color: var(--warn);
+}
+.wireInfo {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#wireNote {
+  margin: 2px 0 0;
+}
+.wireActions,
+.configHead,
+.configFooter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+#setupBtn {
+  background: var(--pale);
+  color: var(--blue);
+}
+#quitBtn {
+  color: var(--weak);
+}
+#setupDialog {
+  width: min(550px, 94vw);
+  max-height: 94vh;
+}
+#setupDialog h2,
+#closeMonitor h2 {
+  margin: 0;
+}
+#setupDialog .plain {
+  font-size: 22px;
+  min-height: 24px;
+}
+#wireForm {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin-top: 20px;
+}
+#wireForm label {
+  font-weight: 600;
+  font-size: 13px;
+}
+#wireForm input,
+#wireForm select {
+  margin-top: 5px;
+  font-size: 14px;
+  display: block;
+  width: 100%;
+  max-width: none;
+  padding: 0 11px;
+  font-weight: 400;
+  border-radius: 8px;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  background: var(--sheet);
+}
+#wireForm .span {
+  grid-column: 1/-1;
+}
+.instructions {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--pale);
+  font-size: 13px;
+}
+.instructions code {
+  display: block;
+  font-size: 12px;
+  color: var(--blue);
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.instructions p {
+  margin-top: 7px;
+  color: var(--ink);
+}
+#configError {
+  color: var(--warn);
+}
+.primary {
+  border-color: transparent;
+  background: #145ed8;
+  color: white;
+}
+.primary:hover {
+  background: #0b4db7;
+  color: white;
+}
+#closeMonitor .configFooter {
+  margin-top: 22px;
+}
+@media (max-width: 680px) {
+  .connection {
+    flex-wrap: wrap;
+    padding: 12px;
+    gap: 10px;
+  }
+  .wireActions {
+    width: 100%;
+  }
+  .wireActions button {
+    min-height: 33px;
+  }
+  #setupBtn {
+    flex: 1;
+  }
+  #setupDialog {
+    padding: 15px;
+  }
+  #wireForm {
+    gap: 9px;
+  }
+  .configFooter {
+    flex-wrap: wrap;
+  }
+}

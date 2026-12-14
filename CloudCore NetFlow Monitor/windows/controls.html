@@ -1,0 +1,32 @@
+<link rel="stylesheet" href="/desktop.css">
+<section class="connection" aria-label="Collector connection">
+  <span id="wireIcon" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M6 7.5h2m-2 9.5h2M12 7.5h6M12 17h6"/></svg></span>
+  <div class="wireInfo"><b id="wireTitle">Starting the local collector…</b><p id="wireNote" role="status"></p></div>
+  <div class="wireActions"><button id="setupBtn">Connection</button><button id="quitBtn">Quit</button></div>
+</section>
+<dialog id="setupDialog" aria-labelledby="setupHeading">
+  <div class="configHead"><h2 id="setupHeading">MikroTik connection</h2><button class="plain" id="dismiss" aria-label="Close connection settings">×</button></div>
+  <p>Receive IPFIX from one router. No router password needed.</p>
+  <form id="wireForm">
+    <label class="span">This PC · destination IP<select id="bindIP" required></select></label>
+    <label>Router · source IP<input id="routerIP" placeholder="192.168.88.1" maxlength="15" required></label>
+    <label>UDP port<input type="number" id="flowPort" required min="1024" max="65535" value="2055"></label>
+    <label>Uplink name<input id="uplink" required maxlength="40" placeholder="WAN"></label>
+    <label>ifIndex<input type="number" id="ifIndex" min="1" max="4294967295" required placeholder="Last OID number"></label>
+    <div class="span instructions">
+      <b>WinBox → IP → Traffic Flow</b>
+      <p id="wireGuide"></p>
+      <p>Use the last number of the name OID as the ifIndex. Check in New Terminal with this read-only command.</p>
+      <code id="readIndex"></code>
+      <p lang="bn">রাউটারে আগে থেকে অন্য target থাকলে আগের সেটিং যাচাই করুন। Windows Firewall-এ কেবল এই রাউটারের IP থেকে নির্দিষ্ট UDP পোর্টে অনুমতি দিন।</p>
+    </div>
+    <p class="span" id="configError" role="alert" hidden></p>
+    <div class="span configFooter"><small>Saved on this PC only</small><button class="primary" type="submit">Save &amp; listen</button></div>
+  </form>
+</dialog>
+<dialog id="closeMonitor">
+  <h2>Stop monitoring?</h2>
+  <p>Closing the browser leaves the collector running. Quit stops data collection until you open the EXE again. Your history stays on this PC.</p>
+  <div class="configFooter"><button id="cancelStop">Keep running</button><button id="stopNow" class="primary">Quit monitor</button></div>
+</dialog>
+<script src="/desktop.js" defer></script>

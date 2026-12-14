@@ -23,7 +23,7 @@ import (
 
 const publisher = "CloudCoreSoft"
 const website = "https://cloudcoresoft.com/"
-const version = "1.0.0"
+const version = "1.1.0"
 
 type config struct {
 	Dir, HTTPS, UDP, Host       string
@@ -253,7 +253,7 @@ func run(c config) error {
 	}
 	return err
 }
-func main() {
+func runCLI() {
 	if len(os.Args) > 1 && os.Args[1] == "--about" {
 		fmt.Printf("CloudCore NetFlow Monitor %s\nPublisher: %s\n%s\n", version, publisher, website)
 		return

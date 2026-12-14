@@ -65,7 +65,7 @@ func send(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)
 }
-func handler(h *history, s *stats) http.Handler {
+func dashboard(h *history, s *stats, platform, controls string) http.Handler {
 	c := h.cfg
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
@@ -127,7 +127,7 @@ func handler(h *history, s *stats) http.Handler {
 		}
 		if path == "/index.html" {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			raw = []byte(strings.NewReplacer("{{PUBLISHER}}", publisher, "{{URL}}", website, "{{VERSION}}", version).Replace(string(raw)))
+			raw = []byte(strings.NewReplacer("{{PUBLISHER}}", publisher, "{{URL}}", website, "{{VERSION}}", version, "{{PLATFORM}}", platform, "{{CONTROLS}}", controls).Replace(string(raw)))
 		} else if path == "/style.css" {
 			w.Header().Set("Content-Type", "text/css")
 		} else {
@@ -135,11 +135,21 @@ func handler(h *history, s *stats) http.Handler {
 		}
 		w.Write(raw)
 	})
+	return mux
+}
+
+func responseHeaders(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+}
+
+func handler(h *history, s *stats) http.Handler {
+	c := h.cfg
+	mux := dashboard(h, s, "Linux x86-64", "")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
+		responseHeaders(w)
 		remote, err := netip.ParseAddrPort(r.RemoteAddr)
 		if err != nil || !c.Admin.Contains(remote.Addr().Unmap()) {
 			http.Error(w, "Access restricted to the management network", 403)

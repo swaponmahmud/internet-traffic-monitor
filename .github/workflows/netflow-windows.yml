@@ -1,0 +1,76 @@
+name: NetFlow Windows installer verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/verify-netflow-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            CloudCore NetFlow Monitor
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.12'
+          cache-dependency-path: 'CloudCore NetFlow Monitor/go.sum'
+      - name: Obtain pinned resource and installer tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:GOBIN = "$env:RUNNER_TEMP\tools"
+          go install github.com/tc-hib/go-winres@v0.3.3
+          if ($LASTEXITCODE) {throw 'go-winres failed'}
+          $env:GOBIN >> $env:GITHUB_PATH
+          $archive = "$env:RUNNER_TEMP\nsis.zip"
+          $expected = 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8'
+          foreach ($server in 'downloads.sourceforge.net','netix.dl.sourceforge.net','phoenixnap.dl.sourceforge.net') {
+            curl.exe -fLsS --max-time 45 -o $archive "https://$server/project/nsis/NSIS%203/3.13/nsis-3.13.zip"
+            if (!$LASTEXITCODE -and (Get-FileHash $archive).Hash -eq $expected) {break}
+          }
+          if ((Get-FileHash $archive).Hash -ne $expected) {throw 'NSIS archive checksum mismatch'}
+          Expand-Archive $archive $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP\nsis-3.13\Bin" >> $env:GITHUB_PATH
+          "NSISDIR=$env:RUNNER_TEMP\nsis-3.13" >> $env:GITHUB_ENV
+      - name: Test and build native x64 packages
+        shell: pwsh
+        working-directory: CloudCore NetFlow Monitor
+        run: |
+          $env:CGO_ENABLED = '0'
+          go mod verify
+          if ($LASTEXITCODE) {throw 'Module verification failed'}
+          go vet -tags desktop ./...
+          if ($LASTEXITCODE) {throw 'Vet failed'}
+          go test -tags desktop -count=1 ./...
+          if ($LASTEXITCODE) {throw 'Tests failed'}
+          python windows/build.py
+          if ($LASTEXITCODE) {throw 'Packaging failed'}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: netflow-setup
+          path: |
+            CloudCore NetFlow Monitor/bin/windows/Setup.exe
+            CloudCore NetFlow Monitor/bin/windows/CloudCoreNetFlow.exe
+            CloudCore NetFlow Monitor/windows/verify.ps1
+          if-no-files-found: error
+          retention-days: 2
+  verify:
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: netflow-setup
+          path: test
+      - name: Install and launch the x64 desktop application twice on Windows 11
+        shell: pwsh
+        run: ./test/windows/verify.ps1 -Expected 11
