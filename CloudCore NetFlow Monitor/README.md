@@ -1,6 +1,6 @@
 # CloudCore NetFlow Monitor
 
-Version 1.2.0 for Windows · Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
+Version 1.2.1 for Windows · Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
 
 Rank remote IPs on a routed uplink using MikroTik IPFIX. Choose **Windows** to store the history on a PC, or **RouterOS Container** to run the collector on the router. Use one deployment for a given target.
 
@@ -18,6 +18,8 @@ Rank remote IPs on a routed uplink using MikroTik IPFIX. Choose **Windows** to s
 The Windows profile is in `%LOCALAPPDATA%\CloudCoreSoft\NetFlowMonitor\windows.json` and history is in the adjacent `history` folder. Keep this directory private, including the temporary session file. The Windows UI supports one uplink per running collector. Use distinct names when changing uplinks because history is grouped by label. The Container environment table below applies only to the router image.
 
 ### Windows IP history
+
+**গ্রাফের রেখা মসৃণ করা হয়েছে।** যেকোনো সময়ে মাউস নিলে বা ট্যাপ করলে ওই সময়ের ডাউনলোড ও আপলোডের মান দেখা যায়। যে সময়ে ডাটা নেই সেখানে রেখা ফাঁকা থাকবে।
 
 **কোনো IP-এর গ্রাফ দেখতে** তালিকা থেকে IP চাপুন অথবা **Find an exact IP** ঘরে ঠিকানা লিখে Enter দিন। **1h** বেছে নিলে প্রতি মিনিটের হিসাব দেখা যাবে। আপডেটের পর থেকে IP শীর্ষ তালিকা থেকে সরে গেলেও তার হিসাব থাকে। আগের সংস্করণে যে মিনিটগুলোর হিসাব রাখা হয়নি সেগুলো ফাঁকা থাকবে।
 
@@ -98,6 +100,8 @@ For multiple uplinks, set the cc-config environment value `FLOW_INTERFACES` to e
 
 ## Reading the charts
 
+Windows 1.2.1 connects consecutive samples with a smooth curve that passes through each recorded value and stays between adjacent values. Hover or tap to highlight the nearest recorded interval. Empty intervals remain gaps. The curve is a visual guide between measurements. Rates, totals, history, ranking and CSV data retain their original precision.
+
 IPFIX on the upstream VLAN uses the source of inbound flows and destination of outbound flows. Local clients are not the ranking key. IPv4 and IPv6 unicast peers are supported. Ordinary exports can also include the router's own traffic. CPU-bypassed traffic, lost UDP exports and missing templates can produce gaps or undercounts. See [MikroTik Traffic Flow](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/traffic-flow/).
 
 - Each point uses received flow bytes assigned to the **minute of receipt**. A timeout may move traffic into a later minute. These rates are estimates, not packet-level peaks. There is no payload capture or continuous Torch.
@@ -113,12 +117,13 @@ Back up the database after a clean stop. Retain the existing cc-history mount, e
 
 ## Build and verify
 
-Use Go 1.26.12 or compatible and Python 3.11+. Run commands from this directory.
+Use Go 1.26.12 or compatible and Python 3.11+. Run commands from this directory. The chart tests use Node.js 22 or newer on the development machine.
 
 For Windows builds, put NSIS 3.13 and go-winres v0.3.3 on PATH. The verification script installs, checks, launches twice and uninstalls in a clean user profile. Set `-Expected 10` or `-Expected 11` to assert the Windows version. The GitHub workflow runs the x64 installer under Windows 11 Arm's x64 emulation.
 
 ```powershell
 go install github.com/tc-hib/go-winres@v0.3.3
+node --test tests/curve.test.cjs
 go vet -tags desktop ./...
 go test -tags desktop -count=1 ./...
 python windows/build.py
