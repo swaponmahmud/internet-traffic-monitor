@@ -1,6 +1,6 @@
 # CloudCore NetFlow Monitor
 
-Version 1.1.0 · Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
+Version 1.2.0 for Windows · Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
 
 Rank remote IPs on a routed uplink using MikroTik IPFIX. Choose **Windows** to store the history on a PC, or **RouterOS Container** to run the collector on the router. Use one deployment for a given target.
 
@@ -15,13 +15,22 @@ Rank remote IPs on a routed uplink using MikroTik IPFIX. Choose **Windows** to s
 5. Watch the packet count and **Collector details**. Allow several minutes for a template and a completed minute. If the collector is paused, check the adapter and any old collector occupying the port. It retries every five seconds. If packets arrive without matching IPs, verify the ifIndex, template fields and routing path. [FastTrack](https://manual.mikrotik.com/docs/firewall-and-quality-of-service/packet-flow-in-routeros/) and hardware bypass may reduce coverage.
 6. Reopen the EXE or shortcut to return to the running monitor. The app opens a loopback-only dashboard in the default browser and starts a local session automatically. Use the shortcut instead of bookmarking the temporary URL. Closing the tab keeps collecting. **Quit → Quit monitor** flushes the current minute and stops collection. Reopen after Windows sign-in. The PC must be awake for continuous data.
 
-The Windows profile is in `%LOCALAPPDATA%\CloudCoreSoft\NetFlowMonitor\windows.json` and history is in the adjacent `history` folder. Keep this directory private, including the temporary session file. The Windows UI supports one uplink per running collector. Use distinct names when changing uplinks because history is grouped by label. The current defaults are 100 IPs per direction per minute, 30 days and 512 MiB for database pages. The Container environment table below applies only to the router image.
+The Windows profile is in `%LOCALAPPDATA%\CloudCoreSoft\NetFlowMonitor\windows.json` and history is in the adjacent `history` folder. Keep this directory private, including the temporary session file. The Windows UI supports one uplink per running collector. Use distinct names when changing uplinks because history is grouped by label. The Container environment table below applies only to the router image.
+
+### Windows IP history
+
+**কোনো IP-এর গ্রাফ দেখতে** তালিকা থেকে IP চাপুন অথবা **Find an exact IP** ঘরে ঠিকানা লিখে Enter দিন। **1h** বেছে নিলে প্রতি মিনিটের হিসাব দেখা যাবে। আপডেটের পর থেকে IP শীর্ষ তালিকা থেকে সরে গেলেও তার হিসাব থাকে। আগের সংস্করণে যে মিনিটগুলোর হিসাব রাখা হয়নি সেগুলো ফাঁকা থাকবে।
+
+- Windows records each observed remote IPv4 or IPv6 address up to 100,000 distinct addresses per minute. The chart and CSV for a single IP use these counters. **1h** uses one-minute points. Longer views group several minutes together.
+- The `ip-minutes.db` archive has a separate 2 GB budget including reserved space for SQLite writes. It reuses space by expiring the oldest details first. History can cover up to 30 days. Actual coverage depends on the number of addresses. Leave additional free disk space for Windows and backups.
+- The existing `history.db` keeps total interface counters and the top 100 addresses per direction each minute within its own 512 MiB database budget. **Period total** ranks saved leaders. An individual graph can include additional traffic outside those rankings. When details expire, the graph falls back to any retained leader entries.
+- A zero means no bytes were reported for this previously observed IP in a minute with complete address storage. Export delays and UDP loss can affect readings. A missing minute, a truncated minute without that IP or an older minute with no record remains a gap. A never-seen IP shows no samples.
 
 **Update or remove** — Quit the monitor before upgrading or uninstalling. Back up the data folder after shutdown. Run the new Setup.exe in the same Windows account or replace the portable EXE. Windows Installed Apps removes the installed program and shortcuts while retaining local history. If retiring the collector, remove only its own router target and dedicated firewall allowance.
 
 ## RouterOS Container · x86-64
 
-This deployment hosts the database and HTTPS dashboard on the router. No PC needs to stay online. It targets RouterOS 7.23.4 and was exercised on x86-64 CHR with a routed VLAN. The following installation steps apply only to this deployment.
+The [1.1.0 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/cloudcore-netflow-monitor-v1.1.0) contains the router image. This deployment hosts the database and HTTPS dashboard on the router. No PC needs to stay online. It targets RouterOS 7.23.4 and was exercised on x86-64 CHR with a routed VLAN. The following installation steps apply only to this deployment.
 
 রিলিজ থেকে `Setup-BN.html`, `cloudcore-netflow-amd64.tar` ও `SHA256SUMS.txt` নিন। সেটআপ পেজটি ডাউনলোড করে ব্রাউজারে খুলুন। এটি অফলাইনে চলবে। পাসওয়ার্ডটি তৈরি হওয়ার পর নিরাপদে রাখুন। শুধুমাত্র TAR ফাইলটি রাউটারের Files-এ আপলোড করলেই হবে। পেজের দুটি কমান্ড ব্লক আলাদাভাবে চালান।
 
@@ -94,7 +103,7 @@ IPFIX on the upstream VLAN uses the source of inbound flows and destination of o
 - Each point uses received flow bytes assigned to the **minute of receipt**. A timeout may move traffic into a later minute. These rates are estimates, not packet-level peaks. There is no payload capture or continuous Torch.
 - **Latest minute** ranks remote IPs by average bit rate during the last saved minute and shows its timestamp. **Period total** ranks them by saved bytes in the selected range. Sort either direction by clicking Download or Upload. The graph and summary always follow the time range and the IP you select.
 - The latest completed minute becomes available after the next write. Views group by 1 minute, 5 minutes, 1 hour and 4 hours. Average speeds divide by recorded minutes only. CSV contains UTC bucket starts, recorded minutes and exact received byte counters. Display units use decimal bits and bytes.
-- Per minute, each interface retains all matched byte totals plus the union of the leading 100 addresses in each direction and any observed pins. Ranking over longer periods sums these retained records. An IP outside both rankings can have partial totals. Pin peers before monitoring if you need all their observed minutes. Missing records are gaps. Top 100 sorts by recorded volume.
+- The summary retains all matched byte totals plus the union of the leading 100 addresses in each direction and any observed pins. Ranking over longer periods sums these retained records. On RouterOS, pin important peers before monitoring to retain observations outside the top IPs. Windows 1.2.0 uses the separate IP history described above.
 - The in-memory minute tracks up to 100,000 distinct peers per link plus pins. The report ranking considers up to 250,000 distinct retained peers starting with the newest minute. The UI flags truncation. Exact address queries still search all saved samples. Alerts are in-page only.
 - SQLite stores packed minute records and expires old data. At 90% of the configured budget it begins removing the oldest six-hour blocks. The budget covers database pages, excluding WAL and other files. A crash can lose the open minute. Treat operational graphs as estimates.
 

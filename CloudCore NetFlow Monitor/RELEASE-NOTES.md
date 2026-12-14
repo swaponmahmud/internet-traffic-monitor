@@ -1,39 +1,24 @@
-# CloudCore NetFlow Monitor 1.1.0
+# CloudCore NetFlow Monitor 1.2.0 for Windows
 
 Publisher: CloudCoreSoft · [cloudcoresoft.com](https://cloudcoresoft.com/)
 
-## New for Windows
+**একটি IP-এর আগের গ্রাফ** দেখতে **1h** বেছে নিয়ে তালিকা থেকে IP চাপুন অথবা **Find an exact IP** ঘরে পুরো ঠিকানা লিখুন। এখন থেকে IP শীর্ষ তালিকা থেকে সরে গেলেও প্রতি মিনিটের ডাটা থাকবে। পুরোনো সংস্করণে বাদ পড়া ডাটা আর ফিরে পাওয়া যাবে না।
 
-**পিসিতে চালাতে** — `Setup.exe` দিয়ে ইনস্টল করুন অথবা সরাসরি `CloudCoreNetFlow.exe` খুলুন। **Connection** থেকে আপনার পিসির IP, রাউটারের IPFIX source IP, UDP পোর্ট, VLAN নাম ও ifIndex দিন। রাউটার থেকে ওই পিসিতে IPFIX পাঠাতে হবে। Windows-এর জন্য Container সেটআপ লাগবে না।
+## What changed
 
-- Use **Setup.exe** for a per-user installation with desktop and Start menu shortcuts. Choose **CloudCoreNetFlow.exe** to run without installation. Verify the download against **SHA256SUMS-Windows.txt**. The x64 application includes its runtime and database engine.
-- Launching opens the local dashboard with an automatic browser session. Reopening returns to the running monitor. The connection panel gives target instructions and retries an occupied port or unavailable adapter.
-- Use a trusted local link or VPN. Permit UDP only from the router to this PC. Select a routed uplink in RouterOS Traffic Flow and export IPFIX with matching source, destination, port, IP fields, byte counters and interface indexes. Check existing targets before changing anything. No router credentials are requested.
-- **Quit** the monitor before updating. Reinstall or replace the portable EXE. The profile and database stay in local AppData. Closing the browser keeps the collector running. A sleeping or stopped PC cannot collect records.
-- Windows supports one active uplink. FastTrack, hardware bypass, missing templates, UDP loss and per-minute retention can result in incomplete totals. See README.md for checks, retention, update and rollback steps.
+- A separate local IP history keeps received and sent bytes even when an address leaves both top 100 lists. Use the one-hour chart for minute-by-minute values. The 24-hour, seven-day and 30-day charts and CSV use the same history at their respective intervals.
+- The chart shows how many uplink minutes are available for the selected IP. Zero indicates no reported traffic during a minute with full address storage. Missing observations stay blank. A never-seen IP shows no samples.
+- The collector merges partial minutes across a restart and continues saving the summary if the detailed database becomes unavailable.
 
-## RouterOS x86-64 container
+## Install or update
 
-**রাউটারে চালাতে** — কেবল রাউটারে ডেটা রাখতে চাইলে `Setup-BN.html` ও TAR ইমেজ ব্যবহার করুন। আগে ব্যাকআপ নিন ও রক্ষণাবেক্ষণের সময় নির্ধারণ করুন।
+1. Check the files against **SHA256SUMS-Windows.txt**. Run **Setup.exe** for the desktop shortcut or use **CloudCoreNetFlow.exe** directly. Both include the native x64 application and SQLite. No separate Microsoft runtime is required.
+2. To update, use **Quit → Quit monitor**, back up `%LOCALAPPDATA%\CloudCoreSoft\NetFlowMonitor` after shutdown, and install in the same Windows account. Reopen the desktop shortcut. Existing summaries and the connection profile are retained. Allow a complete minute for new observations. An upgrade can briefly interrupt UDP collection.
+3. For a new installation, set the PC address, router export source, UDP port, uplink name and ifIndex under **Connection**. Configure MikroTik IPFIX on a trusted link and restrict the PC firewall to the exporter. See **README.md** for details.
 
-## What's included
+## Limits and verification
 
-- View the top 100 remote addresses on a routed uplink. Rank the latest recorded minute by download or upload speed, or rank a longer period by volume.
-- Open an IPv4 or IPv6 address for its chart over 1 hour, 24 hours, 7 days or 30 days. Export chart data as CSV.
-- Pin up to 64 addresses and set an optional in-dashboard rate alert. The offline wizard configures one uplink. Manual configurations can use up to eight.
-
-## RouterOS installation
-
-1. Download `Setup-BN.html`, `cloudcore-netflow-amd64.tar`, `SHA256SUMS.txt` and `README.md`. Check the SHA-256 digests before opening the setup page or uploading the image.
-2. Back up RouterOS. Confirm the upstream VLAN name and ifIndex, free space, an unused private /30 and a trusted management IPv4. Check existing Traffic Flow settings. If an exporter or target already exists, review the shared exporter instructions in the README.
-3. During a maintenance window, enable [Container](https://manual.mikrotik.com/docs/containers/) in device mode and install the matching x86 container package. Schedule physical power access and downtime for activation and reboot.
-4. Open the downloaded setup page locally, save its generated password and upload the TAR to RouterOS Files. Apply the installation block, wait for extraction and start the container. Restrict access to the management network. Verify the HTTPS certificate fingerprint in the router log before signing in as `monitor`.
-5. Apply the separate IPFIX block after the dashboard opens. Allow several minutes, then check Collector details and compare against uplink counters. Monitor CPU, RAM, disk and packet loss. For updates or rollback, preserve the history mount and follow the README.
-
-## Verification and limits
-
-- The same native x64 installer and application passed installation, two launches, single-instance checks, local session, shutdown and uninstall on Windows 10 Pro build 19045 and [Windows 11 Enterprise build 26200](https://github.com/swaponmahmud/internet-traffic-monitor/actions/runs/49325791911). Windows 11 used Arm64 with x64 emulation. The files have CloudCoreSoft version metadata and are not Authenticode signed.
-- Tested with isolated RouterOS 7.23.4 x86-64 CHR instances, a routed VLAN, IPFIX export, persistent history and the browser dashboard. Automated checks include direction, ranking, storage, authentication, branding and three million synthetic IPFIX records.
-- No live 1.5 Gbps throughput guarantee. Export delays, CPU bypass, dropped records and ranking limits can affect readings. The graphs use arrival minutes. They are unsuitable for billing.
-- Per-minute history retains interface totals, the leading 100 peers per direction and observed pinned addresses. Unpinned histories can have gaps. Retention is up to 30 days within a 512 MiB database budget. Filesystem overhead, the image and SQLite logs require additional free space.
-- The optional Linux AMD64 RouterOS container has its own offline setup page. That page creates configuration locally and does not connect to the router.
+- Detailed history uses up to 2 GB, with space reserved for SQLite writes. The separate 512 MiB summary keeps link totals and the top 100 IPs per direction per minute. Both have a 30-day age limit. Older detail expires sooner on busy links. Older charts use any remaining summary records. The period ranking sums retained leader entries.
+- The collector tracks up to 100,000 distinct addresses per minute per uplink. The PC and collector must be running. IPFIX arrival times, export delays, packet loss and router bypass can affect readings. These are estimates.
+- Verified the x64 installer and executable on Windows 10 Pro build 19045 with the existing 1.1.0 profile and history, and on [Windows 11 Enterprise build 26200](https://github.com/swaponmahmud/internet-traffic-monitor/actions/runs/49337703205) through clean installation, two launches and uninstall under Arm64 x64 emulation. The Windows files have CloudCoreSoft version metadata and are unsigned.
+- This update targets Windows. The [RouterOS container and offline wizard](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/cloudcore-netflow-monitor-v1.1.0) remain available separately.
