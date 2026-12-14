@@ -69,7 +69,14 @@ func dashboard(h *history, s *stats, platform, controls string) http.Handler {
 	c := h.cfg
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
+		var detailBudget int
+		var detailFailed bool
+		if h.details != nil {
+			detailBudget = detailedBytes
+			detailFailed = h.details.failed.Load()
+		}
 		send(w, map[string]any{"publisher": publisher, "url": website, "version": version, "now": time.Now().Unix(), "links": c.Names, "pins": sortedPins(c), "days": c.Days, "limit": c.Limit, "disk": c.DiskMiB, "threshold": c.Alert,
+			"detailBudget": detailBudget, "detailFailed": detailFailed,
 			"packets": s.Packets.Load(), "records": s.Records.Load(), "last": s.Last.Load(), "matched": s.LastMatch.Load(), "unmatched": s.Unmatched.Load(), "invalid": s.Malformed.Load(), "missing": s.Missing.Load(), "unsupported": s.Unsupported.Load(), "rejected": s.Rejected.Load(), "lost": s.LostMinutes.Load()})
 	})
 	gate := make(chan struct{}, 1)

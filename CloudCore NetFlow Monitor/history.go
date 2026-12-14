@@ -79,12 +79,16 @@ func (b *bucket) compact(n int, pins map[netip.Addr]bool) []byte {
 			data[1] |= 1
 			continue
 		}
-		data = append(data, byte(p.IP.BitLen()/8))
-		data = append(data, p.IP.AsSlice()...)
-		data = binary.AppendUvarint(data, p.RX)
-		data = binary.AppendUvarint(data, p.TX)
+		data = appendPeer(data, p.IP, p.totals)
 	}
 	return data
+}
+
+func appendPeer(data []byte, ip netip.Addr, v totals) []byte {
+	data = append(data, byte(ip.BitLen()/8))
+	data = append(data, ip.AsSlice()...)
+	data = binary.AppendUvarint(data, v.RX)
+	return binary.AppendUvarint(data, v.TX)
 }
 
 var corrupt = errors.New("invalid history data")
@@ -129,8 +133,9 @@ func unpack(data []byte, visit func(netip.Addr, totals)) (totals, byte, error) {
 }
 
 type history struct {
-	db  *sql.DB
-	cfg config
+	db      *sql.DB
+	cfg     config
+	details *ipArchive
 }
 
 func openHistory(c config) (*history, error) {
@@ -144,7 +149,7 @@ func openHistory(c config) (*history, error) {
 		db.Close()
 		return nil, err
 	}
-	return &history{db, c}, nil
+	return &history{db: db, cfg: c}, nil
 }
 func (h *history) prune(ts int64) error {
 	_, err := h.db.Exec("DELETE FROM samples WHERE ts < ?", ts-int64(h.cfg.Days)*86400)
@@ -171,16 +176,35 @@ func (h *history) save(ts int64, batches map[string]*bucket) error {
 		var prev []byte
 		err := h.db.QueryRow("SELECT data FROM samples WHERE link=? AND ts=?", link, ts).Scan(&prev)
 		if err == nil {
-			t, fl, e := unpack(prev, func(ip netip.Addr, v totals) { cur := b.peers[ip]; cur.add(v); b.peers[ip] = cur })
+			// A restart can split one minute into two writes. Merge the original
+			// full set when available, without counting its leaders twice.
+			current := b.totals
+			previous := h.details.previous(link, ts, prev)
+			t, fl, e := unpack(prev, func(ip netip.Addr, v totals) {
+				if previous == nil {
+					b.record(ip, v, h.cfg.Pins)
+				}
+			})
 			if e != nil {
 				return e
 			}
-			b.totals.add(t)
-			b.limited = b.limited || fl != 0
+			if previous != nil {
+				for ip, v := range previous {
+					b.record(ip, v, h.cfg.Pins)
+				}
+				b.limited = b.limited || fl&2 != 0
+			} else {
+				b.limited = b.limited || fl != 0
+			}
+			b.totals = current
+			b.totals.add(t) // Includes peers that the earlier summary dropped.
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		data := b.compact(h.cfg.Limit, h.cfg.Pins)
+		if h.details != nil {
+			h.details.write(link, ts, b, data, h.cfg.Days)
+		}
 		if _, err = h.db.Exec("INSERT OR REPLACE INTO samples(link,ts,data) VALUES (?,?,?)", link, ts, data); err != nil {
 			return err
 		}
@@ -203,11 +227,13 @@ type report struct {
 	Series    []point
 	Top       []peer
 	totals
-	Minutes, Trimmed, Overflow int
-	PartialRank                bool
-	Latest                     int64
-	LatestTop                  []peer
-	Alerts                     []peer
+	Minutes, Trimmed, Overflow                int
+	LinkMinutes, DetailedMinutes, IdleMinutes int
+	DetailError                               bool
+	PartialRank                               bool
+	Latest                                    int64
+	LatestTop                                 []peer
+	Alerts                                    []peer
 }
 
 func (h *history) query(ctx context.Context, link, sortBy string, p period, selected netip.Addr, now time.Time) (report, error) {
@@ -219,6 +245,17 @@ func (h *history) query(ctx context.Context, link, sortBy string, p period, sele
 	}
 	for i := range r.Series {
 		r.Series[i].Time = start + int64(i)*p.step
+	}
+	var detail map[int64]ipSample
+	if selected.IsValid() && h.details != nil {
+		var err error
+		detail, err = h.details.lookup(ctx, link, selected, start, end)
+		if err != nil {
+			if ctx.Err() != nil {
+				return r, ctx.Err()
+			}
+			r.DetailError = true
+		}
 	}
 	rows, err := h.db.QueryContext(ctx, "SELECT ts,data FROM samples WHERE link=? AND ts>=? AND ts<? ORDER BY ts DESC", link, start, end)
 	if err != nil {
@@ -233,10 +270,13 @@ func (h *history) query(ctx context.Context, link, sortBy string, p period, sele
 			return r, err
 		}
 		pt := &r.Series[(ts-start)/p.step]
+		r.LinkMinutes++
 		first := r.Latest == 0
 		if first {
 			r.Latest = ts
 		}
+		var value totals
+		seen := false
 		t, flags, e := unpack(data, func(ip netip.Addr, v totals) {
 			if first {
 				r.LatestTop = append(r.LatestTop, peer{ip, v, 1})
@@ -245,10 +285,7 @@ func (h *history) query(ctx context.Context, link, sortBy string, p period, sele
 				}
 			}
 			if ip == selected {
-				pt.totals.add(v)
-				pt.Minutes++
-				r.totals.add(v)
-				r.Minutes++
+				value, seen = v, true
 			}
 			row, exists := merged[ip]
 			if !exists && len(merged) >= 250000 {
@@ -274,6 +311,32 @@ func (h *history) query(ctx context.Context, link, sortBy string, p period, sele
 			pt.Minutes++
 			r.totals.add(t)
 			r.Minutes++
+		} else {
+			if d, ok := detail[ts]; ok && d.matches(data) {
+				if d.found {
+					value, seen = d.totals, true
+				}
+				if flags&2 == 0 {
+					r.DetailedMinutes++
+					if !seen {
+						r.IdleMinutes++
+						seen = true // Complete minute, no IPFIX record for this address.
+					}
+				}
+			}
+			if seen {
+				pt.totals.add(value)
+				pt.Minutes++
+				r.totals.add(value)
+				r.Minutes++
+			}
+		}
+	}
+	if selected.IsValid() && r.Minutes == r.IdleMinutes {
+		// An unknown IP should not show a fabricated flat graph.
+		r.Minutes, r.IdleMinutes = 0, 0
+		for i := range r.Series {
+			r.Series[i].Minutes = 0
 		}
 	}
 	if err = rows.Err(); err != nil {

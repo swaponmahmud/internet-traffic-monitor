@@ -157,7 +157,7 @@ func (d *desktop) configureLocked(p connection) {
 	c.Links = map[uint32]string{p.Index: label}
 	c.Exporter, _ = netip.ParseAddr(p.Router)
 	c.UDP = net.JoinHostPort(p.Local, strconv.Itoa(p.Port))
-	d.store = &history{db: d.store.db, cfg: c}
+	d.store = &history{db: d.store.db, cfg: c, details: d.store.details}
 	d.counters = &stats{}
 	d.view = dashboard(d.store, d.counters, "Windows x64", controls)
 	d.tryListenLocked()
@@ -350,6 +350,8 @@ func desktopMain() error {
 		return fmt.Errorf("cannot open local history: %w", err)
 	}
 	defer h.db.Close()
+	h.details = openIPArchive(c.Dir, detailedBytes)
+	defer h.details.close()
 	var p connection
 	if b, e := os.ReadFile(filepath.Join(dir, "windows.json")); e == nil {
 		if json.Unmarshal(b, &p) != nil || p.check() != nil {

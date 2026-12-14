@@ -254,6 +254,14 @@ select {
 .chart .head {
   border-bottom: 1px solid var(--line);
 }
+#detailInfo {
+  margin: 0;
+  padding: 12px 20px;
+  background: var(--pale);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

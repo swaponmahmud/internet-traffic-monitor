@@ -175,10 +175,27 @@ function render(r) {
     (r.Step >= 3600 ? r.Step / 3600 + " hour" : r.Step / 60 + " min") +
     " intervals · Gaps indicate missing observations";
   $("tz").textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const detailed = !!statusInfo.detailBudget;
+  const coverage = [];
+  if (detailed && r.IP) {
+    if (r.DetailError) coverage.push("Could not read detailed history. Showing saved rankings only.");
+    if (r.Minutes) {
+      coverage.push(
+        fmt(r.Minutes) + " of " + fmt(r.LinkMinutes) + " recorded uplink minutes available for this IP.",
+      );
+      if (r.IdleMinutes)
+        coverage.push(fmt(r.IdleMinutes) + " min with no reported traffic are shown as zero.");
+      if (r.Minutes < r.LinkMinutes)
+        coverage.push("Gaps include older or incomplete minutes without this IP.");
+    } else if (r.LinkMinutes) {
+      coverage.push("No matching IP in stored records. Older minutes may contain only the top IPs.");
+    }
+  }
+  note("detailInfo", coverage.join(" "));
   $("csv").disabled = !r.Minutes;
   showLeaders();
   const messages = [];
-  if (r.Trimmed)
+  if (r.Trimmed && !detailed)
     messages.push(
       "Peer totals cover retained minutes only. " +
         fmt(r.Trimmed) +
@@ -260,13 +277,13 @@ function updateStatus(s) {
     ? "Last export " + stamp(s.last, true) + " · IPFIX"
     : "Waiting for the router to send IPFIX records";
   $("retention").textContent =
+    (s.detailBudget ? "IP history up to " + bytes(s.detailBudget) + " · " : "") +
     "Up to " +
     s.days +
     " days · Top " +
     s.limit +
-    " per direction each minute + " +
-    s.pins.length +
-    " pinned";
+    " per direction each minute" +
+    (s.detailBudget ? " for rankings" : " + " + s.pins.length + " pinned");
   const dl = $("diagnostics");
   dl.replaceChildren();
   for (const [label, value] of Object.entries({
@@ -278,7 +295,8 @@ function updateStatus(s) {
     "Malformed messages": s.invalid,
     "Rejected sources": s.rejected,
     "Skipped history writes": s.lost,
-    "Database budget": s.disk + " MiB",
+    "Summary budget": s.disk + " MiB",
+    ...(s.detailBudget ? { "IP history budget": bytes(s.detailBudget) } : {}),
     "IP alert threshold": s.threshold ? s.threshold + " Mbps" : "Off",
   })) {
     const k = document.createElement("dt"),
@@ -288,6 +306,7 @@ function updateStatus(s) {
     dl.append(k, v);
   }
   const warnings = [];
+  if (s.detailFailed) warnings.push("Detailed IP history unavailable. Check free space and reopen the monitor.");
   if (s.lost) warnings.push("Some history writes failed. Check storage and logs.");
   if (recent && !live)
     warnings.push("No matching flows yet. Check the VLAN ifIndex and IPFIX templates.");
@@ -314,7 +333,8 @@ async function load(force = true) {
       if (c.signal.aborted) return;
       ip = r.IP;
       render(r);
-      stampMinute = minute;
+      // The latest minute may still be committing at the boundary.
+      stampMinute = stats.now - stats.matched < 60 && r.Latest < r.End - 60 ? 0 : minute;
     }
   } catch (e) {
     if (!c.signal.aborted) {

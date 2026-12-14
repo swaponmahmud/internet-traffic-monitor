@@ -83,6 +83,7 @@
           <div id="empty" class="empty">Waiting for IPFIX data</div>
         </div>
         <div class="foot"><span id="interval"></span><span id="tz"></span></div>
+        <p id="detailInfo" role="status" hidden></p>
       </section>
       <section class="panel peers">
         <div class="head">
@@ -151,7 +152,8 @@
       <dl id="diagnostics"></dl>
       <p>
         Rates use bytes received in each completed minute. Flow export delays can shift peaks. Gaps mean
-        no saved observation. A remote IP can fall outside the retained rankings.
+        no saved observation. With detailed history, a zero means no bytes were reported for the IP
+        in a recorded minute. Older minutes may have only the leading addresses.
       </p>
     </dialog>
   </body>

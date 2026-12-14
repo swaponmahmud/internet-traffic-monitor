@@ -23,7 +23,7 @@ import (
 
 const publisher = "CloudCoreSoft"
 const website = "https://cloudcoresoft.com/"
-const version = "1.1.0"
+const version = "1.2.0"
 
 type config struct {
 	Dir, HTTPS, UDP, Host       string
