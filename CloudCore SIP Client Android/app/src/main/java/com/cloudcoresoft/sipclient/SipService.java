@@ -1,5 +1,6 @@
 package com.cloudcoresoft.sipclient;
 
+import android.annotation.SuppressLint;
 import android.app.ActivityOptions;
 import android.app.KeyguardManager;
 import android.app.Notification;
@@ -12,9 +13,14 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
@@ -28,6 +34,11 @@ import android.os.SystemClock;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -68,8 +79,15 @@ public final class SipService extends Service {
 
     private static final String CONNECTION_CHANNEL = "sip-connection";
     static final String INCOMING_CHANNEL = "sip-incoming";
+    static final String ACTION_RESTORE = "com.cloudcoresoft.sipclient.RESTORE";
     private static final String ACTION_DECLINE = "com.cloudcoresoft.sipclient.DECLINE";
     private static final String CALL_ACTION_SCHEME = "cloudcore-sip-call";
+    private static final String ACTIVE_REMEMBERED_SESSION = "active_remembered_session";
+    private static final String WAITING_FOR_NETWORK = "Waiting for a network to reconnect.";
+    private static final String RECONNECTING = "Reconnecting to the SIP server…";
+    private static final long FIRST_RETRY_MS = 2000;
+    private static final long MAX_RETRY_MS = 60000;
+    private static final long NETWORK_SETTLE_MS = 750;
     private static final String SPEAKER_ERROR = "The speaker output could not be changed.";
     private static final String TRANSFER_ERROR = "Call transfer failed. The call is still active.";
     private static final String TRANSFER_UNCONFIRMED =
@@ -77,12 +95,23 @@ public final class SipService extends Service {
     private static final int CONNECTION_NOTICE = 1;
     private static final int INCOMING_NOTICE = 2;
     private static final int LOCKED_INCOMING_NOTICE = 3;
+    private record NetworkPath(Network network, String name, Set<LinkAddress> addresses, Set<InetAddress> dns) { }
+
     private final LocalBinder binder = new LocalBinder();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService operations = Executors.newSingleThreadExecutor();
-    private final BroadcastReceiver screenOffReceiver = new BroadcastReceiver() {
+    private final Runnable connectionRetry = this::startConnectionAttempt;
+    private final Runnable networkChanged = this::checkNetworkPath;
+    private final Runnable registrationTimeout = () -> retryAfterFailure("The SIP server did not respond.");
+    private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(Network network) { checkNetworkSoon(); }
+        @Override public void onLost(Network network) { checkNetworkSoon(); }
+        @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { checkNetworkSoon(); }
+    };
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) refreshIncomingAlertAfterLock();
+            updateConnectionWakeLock();
         }
     };
     private Registration registration = Registration.Offline;
@@ -93,9 +122,19 @@ public final class SipService extends Service {
     private boolean mainCallUiVisible;
     private SipAccount account;
     private PhoneStore store;
+    private SharedPreferences lifecycle;
     private IncomingRingtone ringtone;
-    private int generation;
+    private volatile int generation;
     private boolean foreground;
+    private boolean restoreAfterRestart;
+    private boolean reconnectPending;
+    private boolean restartForNetworkChange;
+    private String deferredFailure;
+    private long retryDelay = FIRST_RETRY_MS;
+    private ConnectivityManager connectivity;
+    private NetworkPath networkPath;
+    private boolean watchingNetwork;
+    private PowerManager.WakeLock wakeLock;
     private int incomingNoticeId;
     private boolean incomingNoticeForeground;
     private String lastCallAlertSummary;
@@ -119,6 +158,8 @@ public final class SipService extends Service {
     public void onCreate() {
         super.onCreate();
         store = new PhoneStore(this);
+        lifecycle = getSharedPreferences("sip_connection", MODE_PRIVATE);
+        connectivity = getSystemService(ConnectivityManager.class);
         ringtone = new IncomingRingtone(this, main);
         NotificationChannel connection = new NotificationChannel(CONNECTION_CHANNEL, "SIP connection",
             NotificationManager.IMPORTANCE_LOW);
@@ -128,9 +169,11 @@ public final class SipService extends Service {
         incoming.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         notifications().createNotificationChannel(connection);
         notifications().createNotificationChannel(incoming);
-        IntentFilter screenOff = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOffReceiver, screenOff, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(screenOffReceiver, screenOff);
+        IntentFilter screenChanges = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        screenChanges.addAction(Intent.ACTION_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 33)
+            registerReceiver(screenReceiver, screenChanges, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screenReceiver, screenChanges);
     }
 
     @Override
@@ -148,17 +191,30 @@ public final class SipService extends Service {
                 resolveIncoming(false);
             }
             if (!foreground) stopSelf(startId);
-            return START_NOT_STICKY;
+            return foreground ? START_STICKY : START_NOT_STICKY;
         }
-        if (foreground) return START_NOT_STICKY;
+        if (foreground) return START_STICKY;
+        boolean restoring = account == null && (intent == null || ACTION_RESTORE.equals(action));
+        boolean restoreAllowed = restoring && canRestoreRememberedConnection();
         try {
             showForegroundNotice(CONNECTION_NOTICE, connectionNotice());
             foreground = true;
-            updateNotifications();
-        } catch (SecurityException ex) {
-            failConnection("Allow microphone access and open the app to connect.");
+        } catch (SecurityException | IllegalStateException ex) {
+            if (restoring) stopSelf(startId);
+            else failConnection("Allow microphone access and open the app to connect.");
+            return START_NOT_STICKY;
         }
-        return START_NOT_STICKY;
+        if (restoring) {
+            SipAccount restored = restoreAllowed ? savedAccount() : null;
+            if (restored == null) {
+                setRememberedSession(false);
+                leaveForeground();
+                return START_NOT_STICKY;
+            }
+            beginConnection(restored, true);
+        } else if (account != null) startConnectionAttempt();
+        else updateNotifications();
+        return START_STICKY;
     }
 
     void observe(Consumer<Status> value, boolean visible) {
@@ -170,6 +226,7 @@ public final class SipService extends Service {
 
     void setMainCallUiVisible(boolean visible) {
         mainCallUiVisible = visible;
+        updateConnectionWakeLock();
         updateNotifications();
     }
 
@@ -200,42 +257,172 @@ public final class SipService extends Service {
             callId, pendingTransfer != null);
     }
 
-    void connect(SipAccount profile) {
+    boolean canRestoreRememberedConnection() {
+        return !foreground && account == null && registration == Registration.Offline
+            && lifecycle.getBoolean(ACTIVE_REMEMBERED_SESSION, false);
+    }
+
+    private SipAccount savedAccount() {
+        PhoneStore.Settings saved = store.loadSettings();
+        if (!saved.remember) return null;
+        try {
+            return new SipAccount(saved.server, saved.user, saved.password, saved.authUser, saved.transport);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    void connect(SipAccount profile, boolean restoreAfterRestart) {
         if (registration == Registration.Registered || registration == Registration.Connecting) return;
+        setRememberedSession(false);
+        beginConnection(profile, restoreAfterRestart);
+    }
+
+    private void beginConnection(SipAccount profile, boolean restoreAfterRestart) {
         account = profile;
+        this.restoreAfterRestart = restoreAfterRestart;
         registration = Registration.Connecting;
         message = null;
+        watchNetwork();
+        networkPath = defaultNetwork();
+        if (foreground) startConnectionAttempt();
+        else notifyStatus();
+    }
+
+    private void startConnectionAttempt() {
+        if (account == null || !foreground || call != Call.Idle || deferredFailure != null) return;
+        if (networkPath == null) {
+            prepareReconnect(WAITING_FOR_NETWORK, 0);
+            return;
+        }
+        reconnectPending = false;
+        restartForNetworkChange = false;
+        registration = Registration.Connecting;
+        SipAccount profile = account;
         int attempt = ++generation;
+        main.removeCallbacks(registrationTimeout);
+        main.postDelayed(registrationTimeout, 45000);
+        updateConnectionWakeLock();
         notifyStatus();
         operations.execute(() -> {
+            if (attempt != generation) return;
             try {
                 closeRuntime();
                 runtime = BaresipRuntime.start(this, profile,
                     event -> main.post(() -> { if (attempt == generation) handleEvent(event); }),
-                    () -> main.post(() -> { if (attempt == generation) failConnection("The SIP engine disconnected. Try again."); }));
-                if (!runtime.register(profile))
-                    main.post(() -> { if (attempt == generation) failConnection("The SIP engine could not submit registration."); });
-            } catch (IOException | InterruptedException | RuntimeException ex) {
+                    () -> main.post(() -> { if (attempt == generation) runtimeDisconnected(); }));
+                if (attempt != generation) closeRuntime();
+                else if (!runtime.register(profile))
+                    main.post(() -> { if (attempt == generation) retryAfterFailure(RECONNECTING); });
+            } catch (IOException | InterruptedException | RuntimeException | LinkageError ex) {
                 closeRuntime();
+                boolean unavailable = ex instanceof LinkageError || ex.getCause() instanceof LinkageError;
                 main.post(() -> {
-                    if (attempt == generation) failConnection("Could not start SIP. Check the server, port and connection.");
+                    if (attempt != generation) return;
+                    if (unavailable) failConnection("The SIP engine is unavailable. Reinstall CloudCore SIP Client.");
+                    else retryAfterFailure(RECONNECTING);
                 });
             }
         });
-        main.postDelayed(() -> {
-            if (attempt == generation && registration == Registration.Connecting)
-                failConnection("The SIP server did not respond. Check its address, port and transport.");
-        }, 35000);
     }
 
     void disconnect() {
-        generation++;
+        stopRegistration();
         finishCall();
         registration = Registration.Offline;
         message = null;
-        operations.execute(this::closeRuntime);
         leaveForeground();
         notifyStatus();
+    }
+
+    private void watchNetwork() {
+        if (connectivity == null || watchingNetwork) return;
+        connectivity.registerDefaultNetworkCallback(networkCallback, main);
+        watchingNetwork = true;
+    }
+
+    private NetworkPath defaultNetwork() {
+        if (connectivity == null) return null;
+        Network network = connectivity.getActiveNetwork();
+        if (network == null) return null;
+        LinkProperties properties = connectivity.getLinkProperties(network);
+        if (properties == null) return new NetworkPath(network, null, Collections.emptySet(), Collections.emptySet());
+        return new NetworkPath(network, properties.getInterfaceName(),
+            new HashSet<>(properties.getLinkAddresses()), new HashSet<>(properties.getDnsServers()));
+    }
+
+    private void checkNetworkSoon() {
+        if (!watchingNetwork) return;
+        main.removeCallbacks(networkChanged);
+        main.postDelayed(networkChanged, NETWORK_SETTLE_MS);
+    }
+
+    private void checkNetworkPath() {
+        NetworkPath next = defaultNetwork();
+        if (Objects.equals(next, networkPath)) return;
+        networkPath = next;
+        updateConnectionWakeLock();
+        if (account == null || deferredFailure != null) return;
+        restartForNetworkChange = true;
+        retryDelay = FIRST_RETRY_MS;
+        prepareReconnect(RECONNECTING, 0);
+    }
+
+    private void retryAfterFailure(String reason) {
+        if (account == null || deferredFailure != null || reconnectPending) return;
+        long delay = retryDelay;
+        retryDelay = Math.min(delay * 2, MAX_RETRY_MS);
+        prepareReconnect(reason, delay);
+    }
+
+    private void prepareReconnect(String reason, long delay) {
+        main.removeCallbacks(registrationTimeout);
+        main.removeCallbacks(connectionRetry);
+        reconnectPending = true;
+        registration = Registration.Connecting;
+        if (call == Call.Idle) {
+            message = networkPath == null ? WAITING_FOR_NETWORK : reason;
+            if (foreground && networkPath != null) main.postDelayed(connectionRetry, delay);
+        }
+        notifyStatus();
+    }
+
+    private void runtimeDisconnected() {
+        generation++;
+        if (call != Call.Idle) finishCall();
+        if (!reconnectAfterCall()) retryAfterFailure(RECONNECTING);
+    }
+
+    private boolean reconnectAfterCall() {
+        if (deferredFailure != null) {
+            failConnection(deferredFailure);
+            return true;
+        }
+        if (!reconnectPending) return false;
+        prepareReconnect(RECONNECTING, 0);
+        return true;
+    }
+
+    private void setRememberedSession(boolean active) {
+        if (lifecycle.getBoolean(ACTIVE_REMEMBERED_SESSION, false) != active)
+            lifecycle.edit().putBoolean(ACTIVE_REMEMBERED_SESSION, active).apply();
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private void updateConnectionWakeLock() {
+        PowerManager power = getSystemService(PowerManager.class);
+        boolean hold = power != null && foreground && account != null && networkPath != null
+            && !power.isInteractive();
+        if (!hold) {
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+            return;
+        }
+        if (wakeLock == null) {
+            // Keep native SIP timers running after screen-off. Android still controls deep idle.
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, getPackageName() + ":sip");
+            wakeLock.setReferenceCounted(false);
+        }
+        if (!wakeLock.isHeld()) wakeLock.acquire();
     }
 
     void dial(String value) {
@@ -355,7 +542,10 @@ public final class SipService extends Service {
                         routeAudio(false);
                         ringtone.play();
                     }
-                    if (dialing && call == Call.Outgoing) finishCall();
+                    if (dialing && call == Call.Outgoing) {
+                        finishCall();
+                        if (reconnectAfterCall()) return;
+                    }
                     message = dialing ? "The call could not be started." : "The call command could not finish.";
                     notifyStatus();
                 });
@@ -370,15 +560,27 @@ public final class SipService extends Service {
         boolean current = callId == null || callId.equals(id);
         switch (type) {
             case "REGISTER_OK":
+                if (deferredFailure != null || restartForNetworkChange) return;
+                reconnectPending = false;
+                retryDelay = FIRST_RETRY_MS;
+                main.removeCallbacks(connectionRetry);
+                main.removeCallbacks(registrationTimeout);
                 registration = Registration.Registered;
-                message = null;
+                if (restoreAfterRestart) setRememberedSession(true);
+                if (call == Call.Idle) message = null;
                 break;
             case "REGISTER_FAIL":
                 String detail = event.optString("param");
                 if (detail.startsWith("401") || detail.startsWith("403") || detail.startsWith("407")) {
-                    failConnection("The SIP server rejected authentication. Check the username and password.");
+                    String denied = "The SIP server rejected authentication. Check the username and password.";
+                    if (call == Call.Idle) failConnection(denied);
+                    else {
+                        deferredFailure = denied;
+                        setRememberedSession(false);
+                        prepareReconnect(denied, 0);
+                    }
                 } else {
-                    failConnection("SIP registration failed. Check the server, port and transport.");
+                    retryAfterFailure(RECONNECTING);
                 }
                 return;
             case "CALL_INCOMING":
@@ -412,6 +614,7 @@ public final class SipService extends Service {
                 if (current && call != Call.Idle) {
                     String reason = event.optString("param");
                     finishCall();
+                    if (reconnectAfterCall()) return;
                     if ("Call transfered".equals(reason)) message = "Call transferred.";
                     else message = reason.startsWith("486") ? "The other party is busy." : "Call ended.";
                 }
@@ -465,13 +668,37 @@ public final class SipService extends Service {
     }
 
     private void failConnection(String reason) {
-        generation++;
+        stopRegistration();
         finishCall();
         registration = Registration.Failed;
         message = reason;
-        operations.execute(this::closeRuntime);
         leaveForeground();
         notifyStatus();
+    }
+
+    private void stopRegistration() {
+        generation++;
+        account = null;
+        restoreAfterRestart = false;
+        reconnectPending = false;
+        restartForNetworkChange = false;
+        retryDelay = FIRST_RETRY_MS;
+        deferredFailure = null;
+        setRememberedSession(false);
+        stopWatchingNetwork();
+        main.removeCallbacks(connectionRetry);
+        main.removeCallbacks(registrationTimeout);
+        operations.execute(this::closeRuntime);
+    }
+
+    private void stopWatchingNetwork() {
+        if (watchingNetwork) {
+            watchingNetwork = false;
+            connectivity.unregisterNetworkCallback(networkCallback);
+        }
+        main.removeCallbacks(networkChanged);
+        networkPath = null;
+        updateConnectionWakeLock();
     }
 
     private void closeRuntime() {
@@ -682,7 +909,9 @@ public final class SipService extends Service {
 
     private Notification connectionNotice() {
         String text = call != Call.Idle ? "Call with " + peer
-            : registration == Registration.Registered ? "SIP account connected" : "Connecting your SIP account";
+            : registration == Registration.Registered ? "SIP account connected"
+            : WAITING_FOR_NETWORK.equals(message) ? "Waiting for a network"
+            : reconnectPending || RECONNECTING.equals(message) ? "Reconnecting to SIP" : "Connecting your SIP account";
         return new Notification.Builder(this, CONNECTION_CHANNEL)
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle("CloudCore SIP Client")
@@ -702,6 +931,7 @@ public final class SipService extends Service {
 
     private void leaveForeground() {
         foreground = false;
+        updateConnectionWakeLock();
         stopForeground(STOP_FOREGROUND_REMOVE);
         clearIncomingNotice();
         stopSelf();
@@ -710,7 +940,9 @@ public final class SipService extends Service {
     @Override
     public void onDestroy() {
         generation++;
-        unregisterReceiver(screenOffReceiver);
+        unregisterReceiver(screenReceiver);
+        stopWatchingNetwork();
+        main.removeCallbacksAndMessages(null);
         listener = null;
         callScreenListener = null;
         finishCall();

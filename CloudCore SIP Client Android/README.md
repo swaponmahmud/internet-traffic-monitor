@@ -11,7 +11,13 @@ CloudCore SIP Client is a SIP voice app from CloudCoreSoft for Android 8.0 and l
 
 Open the gear menu and select **Call alerts** to check Android's settings for incoming calls. Allow app notifications and enable pop-up alerts for the **Incoming SIP calls** category. On Android 14 and later, enable **Full-screen alerts** to open the incoming call screen when the phone is locked or the display is off. When the phone is unlocked, Android can show **Answer** and **Decline** in a heads-up notification.
 
-If the dial pad shows **Enable lock-screen calls**, open it to grant full-screen access. Let the **Incoming SIP calls** category appear on the lock screen. If calls stop arriving after the phone has been locked for a while, **Call alerts → Battery optimization settings** opens Android's controls for the app's SIP connection during idle periods.
+If the dial pad shows **Enable lock-screen calls**, open it to grant full-screen access. Let the **Incoming SIP calls** category appear on the lock screen.
+
+## Background calls
+
+While connected, the app keeps a SIP connection notification and refreshes registration in the background. It reconnects automatically after a temporary server or network interruption, including when switching between Wi-Fi, mobile data, and a VPN. Choose **Disconnect** in SIP account settings to stop the connection and retries.
+
+Open the gear menu and choose **Call alerts → Battery optimization settings**. In Android settings, select CloudCore SIP Client and choose **Don't optimize** or **Unrestricted**, depending on your phone. This lets an active SIP session keep running when the screen is off. The phone may use more battery while waiting for calls. Open the app again after Android's **Force stop** command.
 
 Incoming calls use the phone's **Ring volume** through its loudspeaker. During an answered call, tap **Speaker** to switch call audio to loudspeaker, then tap it again to restore normal call routing.
 
@@ -19,11 +25,9 @@ After the call connects, use **Keypad** to send `0`–`9`, `*`, or `#` to an aut
 
 To hand off a connected call, tap **Transfer**, enter another extension on your SIP system, and tap **Send transfer**. This sends a direct transfer request. Your SIP provider or PBX must support SIP REFER. If the request is rejected, you can continue the original call.
 
-Select **Remember password on this phone** to save the password encrypted using Android Keystore. **Calls** and **Contacts** can load a number into the dial pad. The gear menu contains **About**, with the publisher and its website.
+Select **Remember password on this phone** to save the password encrypted using Android Keystore and let the app restore an active connection after Android restarts its service. **Calls** and **Contacts** can load a number into the dial pad. The gear menu contains **About**, with the publisher and its website.
 
 Registering the same extension on both Windows and Android at the same time requires a SIP provider that allows multiple contacts for that extension.
-
-After switching between Wi-Fi, mobile data, or a VPN, use **Disconnect** and **Connect** to refresh the SIP session.
 
 ## Build
 
@@ -34,6 +38,11 @@ The build emits the signed APK under `artifacts/apk/`. Keep the locally generate
 Build a local APK with a custom incoming ringtone using `pwsh -File .\Build-Apk.ps1 -RingtoneWav <path-to-16-bit-PCM-WAV>`. The APK filename ends in `-Ringtone.apk`. The supplied sound plays on incoming SIP calls, including while the registered app runs in the background.
 
 Run `pwsh -File .\Test-Apk.ps1 -ApkPath <path-to-apk>` with an Android emulator connected to validate package metadata, the APK signature and alignment, and the visible About publisher. Use `-PackageOnly` to verify the package without an emulator.
+
+## Changes in 0.1.13
+
+- Refresh SIP registration more frequently and reconnect after temporary network and server failures.
+- Surface Android background battery settings for incoming calls with the screen off.
 
 ## Changes in 0.1.12
 

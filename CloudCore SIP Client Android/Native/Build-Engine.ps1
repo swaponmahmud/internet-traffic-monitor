@@ -77,14 +77,28 @@ try {
 
     $reArchive = Get-Archive 're-4.13.0.tar.gz' 'https://codeload.github.com/baresip/re/tar.gz/b827bcaf55a18be141ca7bcee1e22872a3a29656' 'DEAF0A726C425E18A18BE2050EB27BC5B3F3C0F35D98348DDAB08C015E52E480'
     $sipArchive = Get-Archive 'baresip-4.13.0.tar.gz' 'https://codeload.github.com/baresip/baresip/tar.gz/8a4f18c1c1b5331daa026236dcdd108deff601e8' '80E38820B7B49765A6C7C0670D162E18AB4FC14B8B2542C452D2AD473BF8A276'
-    $reSource = Join-Path $sources 're'
-    if (!(Test-Path -LiteralPath (Join-Path $reSource 'CMakeLists.txt'))) {
+    $rePatch = Join-Path $PSScriptRoot 'registration-refresh.patch'
+    $reId = 'refresh-' + (Get-FileHash -LiteralPath $rePatch).Hash.Substring(0, 10)
+    $reSource = Join-Path $sources "re-$reId"
+    $reStamp = Join-Path $reSource '.configured'
+    if (!(Test-Path -LiteralPath $reStamp)) {
         New-Item -ItemType Directory -Force -Path $reSource | Out-Null
         Run-Tool $tar @('-xf', $reArchive, '-C', $reSource, '--strip-components', '1') 'extract-libre'
+        $oldCeiling = $env:GIT_CEILING_DIRECTORIES
+        try {
+            $env:GIT_CEILING_DIRECTORIES = $sources
+            Run-Tool $git @('-C', $reSource, 'apply', '--no-index', $rePatch) 'apply-registration-refresh'
+        }
+        finally { $env:GIT_CEILING_DIRECTORIES = $oldCeiling }
+        $regSource = Join-Path $reSource 'src\sipreg\reg.c'
+        if (!(Select-String -LiteralPath $regSource -Pattern 'refresh_limit' -SimpleMatch -Quiet)) {
+            throw 'The Android SIP registration refresh patch was not applied.'
+        }
+        Set-Content -LiteralPath $reStamp -Value $reId
     }
 
     $patches = 'ctrl-auth.patch', 'ctrl-register.patch', 'ctrl-dtmf.patch', 'call-transfer.patch', 'opensles-voice-stream.patch'
-    $inputs = @($PSCommandPath, (Join-Path $PSScriptRoot 'bridge.c')) +
+    $inputs = @($PSCommandPath, (Join-Path $PSScriptRoot 'bridge.c'), $rePatch) +
         @($patches | ForEach-Object { Join-Path $PSScriptRoot $_ })
     $id = (($inputs | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash.Substring(0, 5) }) -join '')
     $sipSource = Join-Path $sources "sip-$id"
@@ -166,8 +180,8 @@ target_link_options(cloudcore_sip_engine PRIVATE -Wl,-z,max-page-size=16384)
             "-DOPENSSL_SSL_LIBRARY:FILEPATH=$(Join-Path $sslInstall 'lib\libssl.a')",
             "-DOPENSSL_CRYPTO_LIBRARY:FILEPATH=$(Join-Path $sslInstall 'lib\libcrypto.a')")
 
-        $reBuild = Join-Path $base 're-build'
-        $reInstall = Join-Path $base 're'
+        $reBuild = Join-Path $base "re-build-$reId"
+        $reInstall = Join-Path $base "re-$reId"
         Write-Host "Building libre for $architecture."
         Run-Tool $CMakeExecutable (@('-S', $reSource, '-B', $reBuild) + $options + $tlsOptions +
             @('-DLIBRE_BUILD_SHARED=OFF', '-DLIBRE_BUILD_STATIC=ON',

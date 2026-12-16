@@ -1,0 +1,34 @@
+diff --git a/src/sipreg/reg.c b/src/sipreg/reg.c
+--- a/src/sipreg/reg.c
++++ b/src/sipreg/reg.c
+@@ -205,15 +205,29 @@ static void response_handler(int err, const struct sip_msg *msg, void *arg)
+ 		return;
+ 	}
+ 	else if (msg->scode < 300) {
++		uint32_t refresh_limit;
++		uint64_t refresh_delay;
++
+ 		reg->wait = reg->expires;
+ 		sip_msg_hdr_apply(msg, true, SIP_HDR_CONTACT, contact_handler,
+ 				  reg);
+ 		reg->registered = reg->wait > 0;
+ 		reg->pexpires = reg->wait;
+-		reg->wait *= reg->rwait * (1000 / 100);
++		refresh_delay = (uint64_t)reg->wait * reg->rwait * (1000 / 100);
+ 		reg->failc = 0;
+ 
+ 		if (reg->regid > 0 && !reg->terminated && !reg->ka)
+ 			start_outbound(reg, msg);
++
++		if (!reg->ka) {
++			/* Maintain the SIP signaling path with a normal refresh
++			 * on registrars without negotiated Outbound keepalives.
++			 * Leave the registrar's granted expiry and minimum intact. */
++			refresh_limit = reg->tp == SIP_TRANSP_UDP
++				? 25000 + rand_u16() % 3001
++				: 55000 + rand_u16() % 5001;
++			refresh_delay = min(refresh_delay, refresh_limit);
++		}
++		reg->wait = (uint32_t)min(refresh_delay, UINT32_MAX);
+ 		goto out;
+ 	}

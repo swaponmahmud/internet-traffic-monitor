@@ -25,7 +25,7 @@ final class SipAccount {
 
     String registration() {
         return "<sip:" + user + "@" + server + ";transport=" + transport
-            + ">;regint=3600;answermode=manual;video_codecs=;mwi=no;call_transfer=no;dtmfmode=auto";
+            + ">;regint=120;answermode=manual;video_codecs=;mwi=no;call_transfer=no;dtmfmode=auto";
     }
 
     String destination(String value) {

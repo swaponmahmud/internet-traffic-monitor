@@ -84,6 +84,7 @@ public final class MainActivity extends Activity {
             service = ((SipService.LocalBinder) binder).service();
             service.observe(MainActivity.this::updateStatus, resumed);
             if (permissionGrantedForPendingConnection) connectAfterPermission();
+            restoreRememberedConnection();
         }
 
         @Override public void onServiceDisconnected(ComponentName name) {
@@ -160,6 +161,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         if (service != null) service.setMainCallUiVisible(true);
+        restoreRememberedConnection();
         updateCallAlertsControl();
     }
 
@@ -575,16 +577,31 @@ public final class MainActivity extends Activity {
         connect(profile, pendingRemember);
     }
 
+    private void restoreRememberedConnection() {
+        if (!resumed || service == null || pendingAccount != null || !service.canRestoreRememberedConnection()
+            || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            startForegroundService(new Intent(this, SipService.class).setAction(SipService.ACTION_RESTORE));
+        } catch (IllegalStateException | SecurityException ex) {
+            settingsMessage = "Open SIP account settings to reconnect.";
+            updateNotice();
+        }
+    }
+
     private void connect(SipAccount profile, boolean remember) {
         if (service == null) return;
+        boolean restoreAfterRestart = false;
         try {
-            startForegroundService(new Intent(this, SipService.class));
-            service.connect(profile);
             store.saveSettings(profile, remember);
+            restoreAfterRestart = remember;
         } catch (GeneralSecurityException | IOException ex) {
             settingsMessage = "Android could not save the SIP password.";
             updateNotice();
-        } catch (RuntimeException ex) {
+        }
+        try {
+            startForegroundService(new Intent(this, SipService.class));
+            service.connect(profile, restoreAfterRestart);
+        } catch (IllegalStateException | SecurityException ex) {
             settingsMessage = "Could not open the SIP service. Check microphone permission.";
             updateNotice();
         }
@@ -657,9 +674,10 @@ public final class MainActivity extends Activity {
         NotificationManager notifications = getSystemService(NotificationManager.class);
         boolean notificationIssue = notificationAlertIssue(notifications) != null;
         boolean lockScreenBlocked = fullScreenAlertsBlocked(notifications);
-        boolean needsAttention = notificationIssue || lockScreenBlocked || backgroundRestricted();
+        boolean needsAttention = notificationIssue || lockScreenBlocked || backgroundRestricted() || batteryOptimized();
         boolean connectedIdle = status.registration == SipService.Registration.Registered && status.call == SipService.Call.Idle;
-        callAlertsButton.setText(lockScreenBlocked && !notificationIssue ? "Enable lock-screen calls" : "Check call alerts");
+        callAlertsButton.setText(notificationIssue ? "Check call alerts"
+            : lockScreenBlocked ? "Enable lock-screen calls" : "Background call settings");
         callAlertsButton.setVisibility(connectedIdle && needsAttention ? View.VISIBLE : View.GONE);
     }
 
@@ -684,6 +702,11 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT < 28) return false;
         ActivityManager manager = getSystemService(ActivityManager.class);
         return manager != null && manager.isBackgroundRestricted();
+    }
+
+    private boolean batteryOptimized() {
+        PowerManager power = getSystemService(PowerManager.class);
+        return power != null && !power.isIgnoringBatteryOptimizations(getPackageName());
     }
 
     private Intent fullScreenAlertSettings() {
@@ -738,12 +761,18 @@ public final class MainActivity extends Activity {
             fullScreenButton.setOnClickListener(view -> openCallAlertSettings(dialog, fullScreenAlertSettings()));
             details.addView(fullScreenButton, marginParams(-1, -2, 0, 8));
         }
-        PowerManager power = getSystemService(PowerManager.class);
-        if (power != null && !power.isIgnoringBatteryOptimizations(getPackageName())) {
-            String batteryHelp = backgroundRestricted()
-                ? "Android currently restricts this app in the background."
-                : "If calls stop arriving after the phone has been locked for a while, check battery optimization for CloudCore SIP Client.";
-            details.addView(text(batteryHelp, 14, INK, false), marginParams(-1, -2, 0, 6));
+        if (backgroundRestricted()) {
+            details.addView(text("Android restricts this app in the background. Open its battery settings and allow background use.",
+                14, INK, false), marginParams(-1, -2, 0, 6));
+            Button appButton = button("App battery settings", false);
+            appButton.setOnClickListener(view -> openCallAlertSettings(dialog,
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))));
+            details.addView(appButton, marginParams(-1, -2, 0, 8));
+        }
+        if (batteryOptimized()) {
+            details.addView(text("Battery optimization can pause the SIP connection when the screen is off."
+                + " In Android settings, select CloudCore SIP Client and choose Don’t optimize or Unrestricted.",
+                14, INK, false), marginParams(-1, -2, 0, 6));
             Button batteryButton = button("Battery optimization settings", false);
             batteryButton.setOnClickListener(view -> openCallAlertSettings(dialog,
                 new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
