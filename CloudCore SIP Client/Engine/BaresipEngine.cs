@@ -9,6 +9,7 @@ namespace CloudCoreSipClient.Engine;
 public sealed class BaresipEngine : IAsyncDisposable
 {
     private const string RegistrationStartFailure = "The SIP engine could not start registration. Check the SIP server and selected transport.";
+    private const string TransferFailed = "Transfer failed. The original call is still connected.";
 
     private readonly SemaphoreSlim operations = new(1, 1);
     private readonly object stateLock = new();
@@ -51,7 +52,8 @@ public sealed class BaresipEngine : IAsyncDisposable
                 lock (stateLock)
                     session = process;
 
-                _ = process.Control.ReadAsync(message => HandleEvent(process, message), () => HandleClosed(process));
+                _ = process.Control.ReadAsync(message => HandleEvent(process, registration.Username, message),
+                    () => HandleClosed(process));
                 if (!await process.Control.SendAsync(
                         "cloudcore-register", registration.Address,
                         account.AuthUsername?.Trim(), account.Password).ConfigureAwait(false))
@@ -139,10 +141,95 @@ public sealed class BaresipEngine : IAsyncDisposable
         }
     }
 
-    public Task AnswerAsync() => SendCallCommandAsync(answer: true);
-    public Task HangUpAsync() => SendCallCommandAsync(answer: false);
+    public Task AnswerAsync() => SendCallCommandAsync(answer: true, incomingOnly: true);
+    public Task DeclineAsync() => SendCallCommandAsync(answer: false, incomingOnly: true);
+    public Task HangUpAsync() => SendCallCommandAsync(answer: false, incomingOnly: false);
 
-    private async Task SendCallCommandAsync(bool answer)
+    internal string? TransferableCallId
+    {
+        get
+        {
+            lock (stateLock)
+                return status.Call == SipCallState.Connected && !status.TransferPending ? CallIdParameter(callId) : null;
+        }
+    }
+
+    internal async Task TransferAsync(string extension, string originalCallId)
+    {
+        await operations.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            BaresipProcess process;
+            string address;
+            lock (stateLock)
+            {
+                if (session is null || status.Call != SipCallState.Connected || CallIdParameter(callId) != originalCallId)
+                    throw new InvalidOperationException("That call is no longer active.");
+                if (status.TransferPending)
+                    throw new InvalidOperationException("A transfer is already in progress.");
+
+                address = SipAccount.TransferAddress(extension, server, transport);
+                process = session;
+                SetStatus(status with { TransferPending = true, Message = null });
+            }
+
+            try
+            {
+                if (!await process.Control.SendAsync("cloudcore-transfer", $"{originalCallId} {address}").ConfigureAwait(false))
+                    throw new InvalidOperationException("The SIP engine could not send the transfer request.");
+            }
+            catch
+            {
+                lock (stateLock)
+                {
+                    if (ReferenceEquals(process, session) && callId == originalCallId && status.TransferPending)
+                        SetStatus(status with { TransferPending = false });
+                }
+                throw;
+            }
+        }
+        finally
+        {
+            operations.Release();
+        }
+    }
+
+    public async Task SendDtmfAsync(char digit)
+    {
+        if (!char.IsAsciiDigit(digit) && digit is not ('*' or '#'))
+            throw new ArgumentOutOfRangeException(nameof(digit));
+
+        BaresipProcess process;
+        string target;
+        lock (stateLock)
+        {
+            if (session is null || status.Call != SipCallState.Connected || callId is null)
+                return;
+            process = session;
+            target = callId;
+        }
+
+        await operations.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            lock (stateLock)
+            {
+                // A digit queued while another command was running belongs only to its original call.
+                if (!ReferenceEquals(process, session) || status.Call != SipCallState.Connected || callId != target)
+                    return;
+            }
+
+            // One sndcode command per key makes Baresip both send and release every digit.
+            if (!await process.Control.SendAsync("sndcode", digit.ToString()).ConfigureAwait(false))
+                throw new InvalidOperationException("The SIP engine could not send the keypad tone.");
+        }
+        finally
+        {
+            operations.Release();
+        }
+    }
+
+    private async Task SendCallCommandAsync(bool answer, bool incomingOnly)
     {
         await operations.WaitAsync().ConfigureAwait(false);
         try
@@ -151,7 +238,7 @@ public sealed class BaresipEngine : IAsyncDisposable
             string? target;
             lock (stateLock)
             {
-                if (session is null || status.Call == SipCallState.Idle || (answer && status.Call != SipCallState.Incoming))
+                if (session is null || status.Call == SipCallState.Idle || (incomingOnly && status.Call != SipCallState.Incoming))
                     return;
                 process = session;
                 target = CallIdParameter(callId);
@@ -212,7 +299,7 @@ public sealed class BaresipEngine : IAsyncDisposable
         }
     }
 
-    private void HandleEvent(BaresipProcess process, JsonElement message)
+    private void HandleEvent(BaresipProcess process, string registrationUsername, JsonElement message)
     {
         lock (stateLock)
         {
@@ -230,10 +317,12 @@ public sealed class BaresipEngine : IAsyncDisposable
                     SetStatus(status with { Registration = SipRegistrationState.Registering, Message = null });
                     break;
                 case "REGISTER_OK":
-                    SetStatus(status with { Registration = SipRegistrationState.Registered, Message = null });
+                    SetStatus(status with { Registration = SipRegistrationState.Registered, Message = null,
+                        RegisteredExtension = registrationUsername });
                     break;
                 case "REGISTER_FAIL":
-                    SetStatus(status with { Registration = SipRegistrationState.Failed, Message = RegistrationFailure(detail, transport) });
+                    SetStatus(status with { Registration = SipRegistrationState.Failed, Message = RegistrationFailure(detail, transport),
+                        RegisteredExtension = null });
                     break;
                 case "CALL_INCOMING" when currentCall:
                     callId = id;
@@ -249,9 +338,15 @@ public sealed class BaresipEngine : IAsyncDisposable
                     callId = id;
                     SetStatus(status with { Call = SipCallState.Connected, Peer = peer ?? status.Peer, Message = null });
                     break;
+                case "TRANSFER_FAILED" when currentCall && status.Call == SipCallState.Connected && status.TransferPending:
+                    SetStatus(status with { TransferPending = false,
+                        Message = int.TryParse(StatusCode(detail), out _) ? TransferFailed
+                            : "Transfer could not be confirmed. The original call is still connected." });
+                    break;
                 case "CALL_CLOSED" when currentCall && status.Call != SipCallState.Idle:
                     callId = null;
-                    SetStatus(status with { Call = SipCallState.Idle, Peer = null, Message = CallEnded(detail) });
+                    SetStatus(status with { Call = SipCallState.Idle, Peer = null, TransferPending = false,
+                        Message = detail == "Call transfered" ? "Call transferred." : CallEnded(detail) });
                     break;
                 case "AUDIO_ERROR" when currentCall && status.Call != SipCallState.Idle:
                     SetStatus(status with { Message = "Windows audio failed. Check the default microphone and speaker." });

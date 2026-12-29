@@ -44,6 +44,8 @@
                     Description="Make and receive SIP calls" WorkingDirectory="SipClientFolder" Advertise="yes"
                     Icon="CloudCoreSipClient.ico" />
         </File>
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="CloudCore SIP Client"
+                       Value="&quot;[#SipClientExecutable]&quot; --startup" Type="string" />
       </Component>
     </ComponentGroup>
   </Fragment>

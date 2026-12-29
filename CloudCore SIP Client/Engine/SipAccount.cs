@@ -18,7 +18,7 @@ public sealed record SipAccount(
 {
     public override string ToString() => $"SIP account ({Transport})";
 
-    internal (string Address, string ServerAddress) GetRegistration()
+    internal (string Address, string ServerAddress, string Username) GetRegistration()
     {
         string server = NormalizeServer(Server.Trim());
         string username = NormalizeUser(Username.Trim());
@@ -29,7 +29,7 @@ public sealed record SipAccount(
         VerifyCredential(AuthUsername?.Trim(), "authentication username");
         string transport = TransportName(Transport);
         // Baresip's request allocator accepts sip: with a TLS transport parameter.
-        return ($"<sip:{username}@{server};transport={transport}>;regint=3600;answermode=manual;video_codecs=;mwi=no;call_transfer=no", server);
+        return ($"<sip:{username}@{server};transport={transport}>;regint=3600;answermode=manual;video_codecs=;mwi=no;call_transfer=no;dtmfmode=auto", server, username);
     }
 
     internal static string TransportName(SipTransport transport) => transport switch
@@ -54,6 +54,15 @@ public sealed record SipAccount(
             throw new ArgumentException("Enter a phone number, extension, or SIP address such as 1234@example.com.");
         if (at >= 0)
             server = NormalizeServer(address[(at + 1)..]);
+
+        return $"sip:{username}@{server};transport={TransportName(transport)}";
+    }
+
+    internal static string TransferAddress(string extension, string server, SipTransport transport)
+    {
+        string username = NormalizeUser(extension.Trim(), allowFeatureCode: true);
+        if (username.Length == 0)
+            throw new ArgumentException("Enter an extension on your SIP server.");
 
         return $"sip:{username}@{server};transport={TransportName(transport)}";
     }
@@ -133,4 +142,8 @@ public sealed record SipStatus(
     SipRegistrationState Registration,
     SipCallState Call,
     string? Peer = null,
-    string? Message = null);
+    string? Message = null)
+{
+    public string? RegisteredExtension { get; init; }
+    public bool TransferPending { get; init; }
+}

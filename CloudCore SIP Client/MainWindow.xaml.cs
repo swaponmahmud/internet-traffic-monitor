@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private readonly PhoneDataStore phoneData = new();
     private readonly CallHistoryTracker historyTracker = new();
     private readonly DispatcherTimer callDurationTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly SipClientTray? tray;
+    private IncomingCallWindow? incomingAlert;
     private long? callConnectedAt;
     private Page page;
     private Page pageBeforeSettings;
@@ -31,18 +33,22 @@ public partial class MainWindow : Window
     private bool readyToClose;
     private string? accountNotice;
     private string? callNotice;
+    private string? transferCallId;
 
     public MainWindow()
     {
         InitializeComponent();
         callDurationTimer.Tick += (_, _) => RenderCallDuration(engine.Status.Call);
         engine.StatusChanged += Engine_StatusChanged;
+        tray = new SipClientTray(ShowFromTray, () => RespondToIncoming(answer: true),
+            () => RespondToIncoming(answer: false), ExitFromTray);
         ShowPage(Page.Dialer);
         RenderStatus();
     }
 
-    private void Window_Loaded(object sender, RoutedEventArgs e)
+    internal async Task LoadAccountAsync(bool connectSavedAccount)
     {
+        bool passwordSaved = false;
         try
         {
             if (AccountSettingsStore.Load() is { } settings)
@@ -55,20 +61,31 @@ public partial class MainWindow : Window
                 {
                     PasswordInput.Password = AccountSettingsStore.UnprotectPassword(password);
                     RememberPasswordInput.IsChecked = true;
+                    passwordSaved = true;
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException
                                        or CryptographicException or FormatException)
         {
             accountNotice = "Saved SIP settings could not be loaded. Enter your account details to connect.";
         }
 
         RenderStatus();
-        SettingsButton.Focus();
+        if (connectSavedAccount && passwordSaved)
+            await RunOperationAsync(() => engine.RegisterAsync(ReadAccount()), accountOperation: true);
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e)
+    private void OpenSettingsMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = SettingsButton.ContextMenu;
+        menu.PlacementTarget = SettingsButton;
+        menu.IsOpen = true;
+    }
+
+    private void SettingsMenu_Opened(object sender, RoutedEventArgs e) => SipSettingsMenuItem.Focus();
+
+    private void ToggleSipSettings_Click(object sender, RoutedEventArgs e)
     {
         if (page == Page.Settings)
         {
@@ -101,7 +118,7 @@ public partial class MainWindow : Window
         ContactsPanel.Visibility = target == Page.Contacts ? Visibility.Visible : Visibility.Collapsed;
         SipSettingsPanel.Visibility = target == Page.Settings ? Visibility.Visible : Visibility.Collapsed;
         MainNavigation.Visibility = target == Page.Settings ? Visibility.Collapsed : Visibility.Visible;
-        SettingsButton.ToolTip = target == Page.Settings ? "Close SIP settings" : "Open SIP settings";
+        SipSettingsMenuItem.Header = target == Page.Settings ? "_Close SIP settings" : "_SIP settings";
 
         HighlightPage(DialerNavigationButton, target == Page.Dialer);
         HighlightPage(HistoryNavigationButton, target == Page.CallHistory);
@@ -171,11 +188,17 @@ public partial class MainWindow : Window
 
         bool newIncoming = previousCallState != SipCallState.Incoming && status.Call == SipCallState.Incoming;
         previousCallState = status.Call;
+        if (status.Call != SipCallState.Connected && transferCallId is not null)
+            CloseTransferForm();
         if (newIncoming && engine.Status.Call == SipCallState.Incoming && !closing)
+        {
             ShowPage(Page.Dialer);
+            if (!IsActive || WindowState == WindowState.Minimized)
+                ShowIncomingAlert(status.Peer);
+        }
 
         RenderStatus();
-        if (newIncoming && AnswerButton.IsEnabled && AnswerButton.IsVisible)
+        if (newIncoming && IsActive && AnswerButton.IsEnabled && AnswerButton.IsVisible)
             AnswerButton.Focus();
     }
 
@@ -186,6 +209,7 @@ public partial class MainWindow : Window
         var connecting = status.Registration == SipRegistrationState.Registering;
         var idle = status.Call == SipCallState.Idle;
         var incoming = status.Call == SipCallState.Incoming;
+        var connected = status.Call == SipCallState.Connected;
         var canAct = !busy && !closing;
 
         RegistrationStatus.Text = status.Registration switch
@@ -197,6 +221,13 @@ public partial class MainWindow : Window
         };
         ConnectionBadge.Background = (Brush)FindResource(registered ? "ConnectionHealthy" : "ConnectionNeutral");
         RegistrationStatus.Foreground = (Brush)FindResource(registered ? "ConnectionHealthyText" : "MutedText");
+        ExtensionText.Text = registered ? status.RegisteredExtension ?? "" : "";
+        ExtensionBadge.Visibility = ExtensionText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        tray?.Update(RegistrationStatus.Text, incoming && !closing, canAct);
+        if (incoming && !closing)
+            incomingAlert?.SetActionsEnabled(canAct);
+        else
+            incomingAlert?.Close();
         AccountFields.IsEnabled = canAct && idle && !registered && !connecting;
         ConnectionButton.IsEnabled = canAct && idle;
         ConnectionButton.Content = registered ? "_Disconnect" : connecting ? "_Cancel" : "_Connect";
@@ -214,16 +245,84 @@ public partial class MainWindow : Window
         RenderCallDuration(status.Call);
         DialEntryPanel.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
         DestinationInput.IsEnabled = canAct && registered && idle;
+        InCallKeypadLabel.Visibility = connected ? Visibility.Visible : Visibility.Collapsed;
+        DialPad.Visibility = idle || connected ? Visibility.Visible : Visibility.Collapsed;
+        DialPad.IsEnabled = DestinationInput.IsEnabled || (canAct && connected);
         DialButton.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
         DialButton.IsEnabled = DestinationInput.IsEnabled && !string.IsNullOrWhiteSpace(DestinationInput.Text);
         AnswerButton.Visibility = incoming ? Visibility.Visible : Visibility.Collapsed;
         AnswerButton.IsEnabled = canAct && incoming;
+        OpenCallTransfer.Visibility = connected && transferCallId is null ? Visibility.Visible : Visibility.Collapsed;
+        OpenCallTransfer.IsEnabled = canAct && engine.TransferableCallId is not null;
+        TransferPanel.Visibility = connected && transferCallId is not null ? Visibility.Visible : Visibility.Collapsed;
+        TransferPanel.IsEnabled = canAct && !status.TransferPending;
         EndButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
         EndButton.IsEnabled = canAct && !idle;
         EndButton.Content = incoming ? "_Decline" : "_End call";
-        var idleNotice = registered ? "Ready to make and receive calls." : "Open Settings to connect your SIP account.";
-        CallNotice.Text = callNotice ?? (status.Registration == SipRegistrationState.Failed ? null : status.Message)
+        var idleNotice = registered ? "Ready to make and receive calls." : "Use the gear menu to connect your SIP account.";
+        CallNotice.Text = status.TransferPending ? "Transferring call…" :
+            callNotice ?? (status.Registration == SipRegistrationState.Failed ? null : status.Message)
             ?? (idle ? idleNotice : "");
+    }
+
+    private void OpenTransfer_Click(object sender, RoutedEventArgs e)
+    {
+        if (engine.TransferableCallId is not { } activeCall)
+            return;
+
+        transferCallId = activeCall;
+        callNotice = null;
+        RenderStatus();
+        TransferPanel.BringIntoView();
+        TransferExtension.Focus();
+    }
+
+    private void CancelTransfer_Click(object sender, RoutedEventArgs e)
+    {
+        CloseTransferForm();
+        RenderStatus();
+        OpenCallTransfer.Focus();
+    }
+
+    private void CloseTransferForm()
+    {
+        transferCallId = null;
+        TransferExtension.Clear();
+    }
+
+    private void TransferExtension_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (SubmitCallTransfer is not null)
+            SubmitCallTransfer.IsEnabled = !string.IsNullOrWhiteSpace(TransferExtension.Text);
+    }
+
+    private async void TransferExtension_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && SubmitCallTransfer.IsEnabled)
+        {
+            e.Handled = true;
+            await SubmitTransferAsync();
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CancelTransfer_Click(sender, e);
+        }
+    }
+
+    private async void SubmitTransfer_Click(object sender, RoutedEventArgs e) => await SubmitTransferAsync();
+
+    private Task SubmitTransferAsync()
+    {
+        if (transferCallId is not { } originalCallId)
+            return Task.CompletedTask;
+
+        string extension = TransferExtension.Text;
+        return RunOperationAsync(async () =>
+        {
+            await engine.TransferAsync(extension, originalCallId);
+            CloseTransferForm();
+        });
     }
 
     private async void Connection_Click(object sender, RoutedEventArgs e)
@@ -235,10 +334,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var account = new SipAccount(
-            ServerInput.Text.Trim(), UsernameInput.Text.Trim(), PasswordInput.Password,
-            AuthUsernameInput.Text.Trim() is { Length: > 0 } authUsername ? authUsername : null,
-            (SipTransport)TransportInput.SelectedIndex);
+        var account = ReadAccount();
         var rememberPassword = RememberPasswordInput.IsChecked == true;
         await RunOperationAsync(async () =>
         {
@@ -254,11 +350,36 @@ public partial class MainWindow : Window
         }, accountOperation: true);
     }
 
+    private SipAccount ReadAccount() => new(
+        ServerInput.Text.Trim(), UsernameInput.Text.Trim(), PasswordInput.Password,
+        AuthUsernameInput.Text.Trim() is { Length: > 0 } authUsername ? authUsername : null,
+        (SipTransport)TransportInput.SelectedIndex);
+
     private async void Dial_Click(object sender, RoutedEventArgs e) => await DialAsync();
 
-    private void DialPad_Click(object sender, RoutedEventArgs e)
+    private async void DialPad_Click(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is not Button { Content: string key } || !DestinationInput.IsEnabled ||
+        if (e.OriginalSource is not Button { Content: string { Length: 1 } key } || !DialPad.IsEnabled)
+            return;
+
+        if (engine.Status.Call == SipCallState.Connected)
+        {
+            try
+            {
+                await engine.SendDtmfAsync(key[0]);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Net.Sockets.SocketException)
+            {
+                if (engine.Status.Call == SipCallState.Connected && !closing)
+                {
+                    callNotice = "The SIP engine could not send the keypad tone.";
+                    RenderStatus();
+                }
+            }
+            return;
+        }
+
+        if (!DestinationInput.IsEnabled ||
             DestinationInput.Text.Length - DestinationInput.SelectionLength + key.Length > DestinationInput.MaxLength)
             return;
 
@@ -464,9 +585,48 @@ public partial class MainWindow : Window
 
     private static bool IsPhoneStoreError(Exception ex) => ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException;
 
-    private async void Answer_Click(object sender, RoutedEventArgs e) => await RunOperationAsync(engine.AnswerAsync);
+    private void Answer_Click(object sender, RoutedEventArgs e) => RespondToIncoming(answer: true);
 
-    private async void End_Click(object sender, RoutedEventArgs e) => await RunOperationAsync(engine.HangUpAsync);
+    private async void End_Click(object sender, RoutedEventArgs e) => await RunOperationAsync(
+        engine.Status.Call == SipCallState.Incoming ? engine.DeclineAsync : engine.HangUpAsync);
+
+    private async void RespondToIncoming(bool answer)
+    {
+        if (engine.Status.Call != SipCallState.Incoming || busy || closing)
+            return;
+
+        if (answer)
+        {
+            ShowPage(Page.Dialer);
+            ShowFromTray();
+        }
+        await RunOperationAsync(answer ? engine.AnswerAsync : engine.DeclineAsync);
+    }
+
+    private void ShowIncomingAlert(string? peer)
+    {
+        if (incomingAlert is not null)
+            return;
+
+        var alert = new IncomingCallWindow(CallPeerLabel.GetUser(peer) ?? "Unknown number", RespondToIncoming);
+        incomingAlert = alert;
+        alert.Closed += (_, _) => incomingAlert = null;
+        alert.Show();
+    }
+
+    internal void ShowFromTray()
+    {
+        if (closing)
+            return;
+
+        if (!IsVisible)
+            Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        if (engine.Status.Call == SipCallState.Incoming)
+            AnswerButton.Focus();
+    }
 
     private async Task RunOperationAsync(Func<Task> operation, bool accountOperation = false)
     {
@@ -501,12 +661,31 @@ public partial class MainWindow : Window
 
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
-    private async void Window_Closing(object? sender, CancelEventArgs e)
+    private void Window_Closing(object? sender, CancelEventArgs e)
     {
         if (readyToClose)
             return;
 
         e.Cancel = true;
+        if (!closing)
+            _ = Dispatcher.InvokeAsync(HideInTray);
+    }
+
+    private void HideInTray()
+    {
+        if (closing)
+            return;
+
+        Hide();
+        if (engine.Status.Call == SipCallState.Incoming)
+        {
+            ShowIncomingAlert(engine.Status.Peer);
+            incomingAlert?.SetActionsEnabled(!busy);
+        }
+    }
+
+    private async void ExitFromTray()
+    {
         if (closing)
             return;
 
@@ -523,8 +702,10 @@ public partial class MainWindow : Window
         {
             if (historyTracker.Finish() is { } completed)
                 SaveCallHistory(completed);
+            tray?.Dispose();
             readyToClose = true;
             Close();
+            Application.Current.Shutdown();
         }
     }
 }
