@@ -1,0 +1,41 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Package Name="$(var.ProductName)" Manufacturer="$(var.PublisherName)" Version="$(var.ReleaseVersion)"
+           UpgradeCode="95F3D758-0F29-4CB5-992C-F8C699A4E189" Scope="perMachine" Compressed="yes">
+    <SummaryInformation Description="$(var.ProductName) x64 installer" Manufacturer="$(var.PublisherName)" />
+    <Property Id="ARPURLINFOABOUT" Value="https://cloudcoresoft.com/" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <netfx:DotNetCompatibilityCheck Property="SFTPDESKTOP" RuntimeType="desktop" Platform="x64"
+                                   Version="$(var.DesktopMinimum)" RollForward="latestPatch" />
+    <netfx:DotNetCompatibilityCheck Property="SFTPCORE" RuntimeType="core" Platform="x64"
+                                   Version="$(var.CoreMinimum)" RollForward="latestPatch" />
+    <Launch Condition='Installed OR (SFTPDESKTOP = "0" AND SFTPCORE = "0")'
+            Message="Use Setup.exe to install Microsoft .NET Desktop Runtime 10 (x64) and retry." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="PublisherFolder" Name="$(var.PublisherName)">
+        <Directory Id="AppFolder" Name="$(var.ProductName)" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Application" Title="$(var.ProductName)" Level="1">
+      <ComponentGroupRef Id="ApplicationFiles" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="ApplicationFiles" Directory="AppFolder">
+      <Files Include="!(bindpath.App)**">
+        <Exclude Files="!(bindpath.App)CloudCoreSftp.exe" />
+      </Files>
+      <Component Id="ApplicationExecutable" Guid="*" Bitness="always64">
+        <File Id="AppExe" Name="CloudCoreSftp.exe" Source="!(bindpath.App)CloudCoreSftp.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuEntry" Directory="ProgramMenuFolder" Name="$(var.ProductName)"
+                    Description="Transfer files with CloudCore SFTP" WorkingDirectory="AppFolder" Advertise="yes" />
+        </File>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

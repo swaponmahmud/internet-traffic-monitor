@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>CloudCoreSftp</AssemblyName>
+    <Product>CloudCore SFTP</Product>
+    <Publisher>CloudCoreSoft</Publisher>
+    <Company>$(Publisher)</Company>
+    <Authors>$(Publisher)</Authors>
+    <Description>File transfer client for Windows</Description>
+    <Version>1.5.0</Version>
+    <RollForward>LatestPatch</RollForward>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
+    <PackageReference Include="FluentFTP" Version="55.1.0" />
+    <PackageReference Include="AWSSDK.S3" Version="4.1.4" />
+    <Compile Remove="Smoke/**/*.cs" />
+    <None Update="ThirdPartyNotices.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="ThirdParty-*.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

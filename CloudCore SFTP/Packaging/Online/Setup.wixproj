@@ -1,0 +1,12 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>CloudCoreSftpSetup</OutputName>
+    <OutputType>Bundle</OutputType>
+    <DefineConstants>$(DefineConstants);ReleaseVersion=$(ReleaseVersion);PublisherName=$(PublisherName);ProductName=$(ProductName);AppInstaller=$(AppInstaller);DesktopMinimum=$(DesktopMinimum);CoreMinimum=$(CoreMinimum);RuntimeFileName=$(RuntimeFileName);RuntimeUrl=$(RuntimeUrl);RuntimeSize=$(RuntimeSize);RuntimeHash=$(RuntimeHash)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Bal.wixext" Version="6.0.2" />
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="6.0.2" />
+  </ItemGroup>
+</Project>
