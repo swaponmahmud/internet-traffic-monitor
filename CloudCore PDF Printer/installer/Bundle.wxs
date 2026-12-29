@@ -1,0 +1,27 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Bundle Id="CloudCoreSoft.CloudCorePdfPrinter.Setup" Name="$(var.ProductName)" Manufacturer="$(var.Company)"
+          Version="$(var.ReleaseVersion)" DisableModify="yes" HelpUrl="https://cloudcoresoft.com/">
+    <bal:Condition Condition="NativeMachine = 34404 AND NTProductType = 1 AND WindowsBuildNumber &gt;= 19044"
+                   Message="Install this edition on Windows 10 version 21H2 or later, or Windows 11, on an x64 PC." />
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" SuppressOptionsUI="yes"
+          LaunchTarget="[ProgramFiles64Folder]$(var.Company)\$(var.ProductName)\CloudCorePdfPrinter.exe" />
+    </BootstrapperApplication>
+    <netfx:DotNetCoreSearch Id="FindDesktopRuntime" Variable="DesktopRuntimeVersion"
+                           RuntimeType="desktop" Platform="x64" MajorVersion="10" />
+    <netfx:DotNetCoreSearch Id="FindBaseRuntime" Variable="BaseRuntimeVersion"
+                           RuntimeType="core" Platform="x64" MajorVersion="10" />
+    <Chain>
+      <ExePackage Id="MicrosoftDesktopRuntime" DisplayName="Microsoft .NET Desktop Runtime 10 (x64)"
+                  DetectCondition="DesktopRuntimeVersion &gt;= v$(var.RuntimeMinimum) AND BaseRuntimeVersion &gt;= v$(var.RuntimeMinimum)"
+                  InstallArguments="/install /quiet /norestart" PerMachine="yes" Permanent="yes" Vital="yes">
+        <ExePackagePayload Name="windowsdesktop-runtime-$(var.RuntimeVersion)-win-x64.exe"
+                           DownloadUrl="https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$(var.RuntimeVersion)/windowsdesktop-runtime-$(var.RuntimeVersion)-win-x64.exe"
+                           Size="$(var.RuntimePayloadSize)" Hash="$(var.RuntimePayloadHash)" />
+      </ExePackage>
+      <MsiPackage Id="AppInstaller" SourceFile="$(var.AppInstaller)" Vital="yes" />
+    </Chain>
+  </Bundle>
+</Wix>

@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputType>Package</OutputType>
+    <OutputName>CloudCorePdfPrinter</OutputName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);ReleaseVersion=$(ReleaseVersion);Company=$(Company);ProductName=$(ProductName);RuntimeMinimum=$(RuntimeMinimum)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Package.wxs" />
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="6.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
+    <BindPath Include="$(AppPayloadDirectory)" BindName="App" />
+    <BindPath Include="$(MSBuildProjectDirectory)" BindName="Installer" />
+  </ItemGroup>
+</Project>

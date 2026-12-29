@@ -1,0 +1,57 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <Package Name="$(var.ProductName)" Manufacturer="$(var.Company)" Version="$(var.ReleaseVersion)"
+           UpgradeCode="18AEED13-59E4-4EA9-BF28-3ADE73228EE8" Scope="perMachine" Compressed="yes">
+    <SummaryInformation Description="$(var.ProductName) x64 installer" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of $(var.ProductName) is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPHELPLINK" Value="https://cloudcoresoft.com/" />
+    <netfx:DotNetCompatibilityCheck Property="DESKTOPRUNTIMECHECK" RuntimeType="desktop" Platform="x64"
+                                   Version="$(var.RuntimeMinimum)" RollForward="latestPatch" />
+    <Launch Condition='Installed OR DESKTOPRUNTIMECHECK = "0"'
+            Message="Microsoft .NET Desktop Runtime $(var.RuntimeMinimum) (x64) or later version 10 is required. Run the CloudCore PDF Printer installer to install the runtime." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="CloudCoreSoftFolder" Name="$(var.Company)">
+        <Directory Id="PrinterInstallFolder" Name="$(var.ProductName)">
+          <Component Id="AppExecutable" Guid="*" Bitness="always64">
+            <File Id="PrinterExe" Name="CloudCorePdfPrinter.exe" Source="!(bindpath.App)CloudCorePdfPrinter.exe" KeyPath="yes">
+              <Shortcut Id="StartMenuApp" Directory="ProgramMenuFolder" Name="$(var.ProductName)"
+                        WorkingDirectory="PrinterInstallFolder" Advertise="yes" />
+            </File>
+          </Component>
+          <Component Id="QueueScript" Guid="*" Bitness="always64">
+            <File Id="PrinterQueueScript" Name="PrinterQueue.ps1" Source="!(bindpath.Installer)PrinterQueue.ps1" KeyPath="yes" />
+            <RemoveRegistryKey Root="HKLM" Key="SOFTWARE\$(var.Company)\CloudCorePdfPrinter\SetupRollback" Action="removeOnUninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Application" Title="$(var.ProductName)" Level="1">
+      <ComponentRef Id="AppExecutable" />
+      <ComponentRef Id="QueueScript" />
+    </Feature>
+
+    <?define PowerShell = "[System64Folder]WindowsPowerShell\v1.0\powershell.exe" ?>
+    <?define QueueArguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File" ?>
+    <SetProperty Id="RegisterQueue" Value="&quot;$(var.PowerShell)&quot; $(var.QueueArguments) &quot;[#PrinterQueueScript]&quot; Register &quot;$(var.ProductName)&quot; &quot;$(var.Company)&quot; &quot;[ProductCode]&quot;" Before="RegisterQueue" Sequence="execute" />
+    <SetProperty Id="RollbackRegisterQueue" Value="&quot;$(var.PowerShell)&quot; $(var.QueueArguments) &quot;[#PrinterQueueScript]&quot; RollbackRegister &quot;$(var.ProductName)&quot; &quot;$(var.Company)&quot; &quot;[ProductCode]&quot;" Before="RollbackRegisterQueue" Sequence="execute" />
+    <SetProperty Id="UnregisterQueue" Value="&quot;$(var.PowerShell)&quot; $(var.QueueArguments) &quot;[#PrinterQueueScript]&quot; Unregister &quot;$(var.ProductName)&quot; &quot;$(var.Company)&quot; &quot;[ProductCode]&quot;" Before="UnregisterQueue" Sequence="execute" />
+    <SetProperty Id="RollbackUnregisterQueue" Value="&quot;$(var.PowerShell)&quot; $(var.QueueArguments) &quot;[#PrinterQueueScript]&quot; RollbackUnregister &quot;$(var.ProductName)&quot; &quot;$(var.Company)&quot; &quot;[ProductCode]&quot;" Before="RollbackUnregisterQueue" Sequence="execute" />
+    <CustomAction Id="RegisterQueue" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="RollbackRegisterQueue" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="UnregisterQueue" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="RollbackUnregisterQueue" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="rollback" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RollbackRegisterQueue" Before="RegisterQueue" Condition="NOT Installed" />
+      <Custom Action="RegisterQueue" Before="InstallFinalize" Condition="NOT Installed OR REINSTALL" />
+      <Custom Action="RollbackUnregisterQueue" Before="UnregisterQueue" Condition='REMOVE = "ALL" AND NOT UPGRADINGPRODUCTCODE' />
+      <Custom Action="UnregisterQueue" Before="RemoveRegistryValues" Condition='REMOVE = "ALL" AND NOT UPGRADINGPRODUCTCODE' />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

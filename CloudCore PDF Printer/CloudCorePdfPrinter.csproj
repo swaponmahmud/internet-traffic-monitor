@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>CloudCorePdfPrinter</AssemblyName>
+    <Product>CloudCore PDF Printer</Product>
+    <AssemblyTitle>$(Product)</AssemblyTitle>
+    <Company>CloudCoreSoft</Company>
+    <Authors>$(Company)</Authors>
+    <Version>1.0.0</Version>
+    <Description>Local PDF printing from Windows applications.</Description>
+    <PackageProjectUrl>https://cloudcoresoft.com/</PackageProjectUrl>
+    <Copyright>Copyright © 2026 $(Company)</Copyright>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <AssemblyMetadata Include="PublisherUrl" Value="$(PackageProjectUrl)" />
+  </ItemGroup>
+</Project>
