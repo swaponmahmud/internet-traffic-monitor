@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using CloudCoreArchiveManager.Updates;
+using Microsoft.Win32;
 
 namespace CloudCoreArchiveManager;
 
@@ -42,13 +43,31 @@ public partial class App : Application
         browser.Show();
     }
 
+    internal static RegistryKey? GetRegistrationScope()
+    {
+        const string applications = @"Software\RegisteredApplications";
+        var appName = typeof(App).Assembly.GetCustomAttribute<AssemblyProductAttribute>()!.Product;
+        using var userApps = Registry.CurrentUser.OpenSubKey(applications);
+        if (userApps?.GetValue(appName) is string)
+            return Registry.CurrentUser;
+        using var machineApps = Registry.LocalMachine.OpenSubKey(applications);
+        return machineApps?.GetValue(appName) is string ? Registry.LocalMachine : null;
+    }
+
     internal static void OpenWindowsDefaultApps()
     {
         const string defaultsPage = "ms-settings:defaultapps";
-        var appName = typeof(App).Assembly.GetCustomAttribute<AssemblyProductAttribute>()!.Product;
-        var uri = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)
-            ? defaultsPage + "?registeredAppUser=" + Uri.EscapeDataString(appName)
-            : defaultsPage;
+        var uri = defaultsPage;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            var appName = typeof(App).Assembly.GetCustomAttribute<AssemblyProductAttribute>()!.Product;
+            var registration = GetRegistrationScope();
+            if (registration is not null)
+            {
+                var parameter = registration.Name == "HKEY_CURRENT_USER" ? "registeredAppUser" : "registeredAppMachine";
+                uri = $"{defaultsPage}?{parameter}={Uri.EscapeDataString(appName)}";
+            }
+        }
         Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();
     }
 }

@@ -178,7 +178,7 @@
             </MenuItem>
           </MenuItem>
           <MenuItem Header="_Help">
-            <MenuItem Header="Windows _default apps…" Click="OpenDefaultApps"/>
+            <MenuItem Header="_File associations…" Click="OpenFileAssociations"/>
             <MenuItem x:Name="UpdatesMenu" Header="Check for _updates…" Click="CheckForUpdates"/>
             <Separator/>
             <MenuItem Header="_About CloudCore Archive Manager" Click="ShowAbout"/>
@@ -241,24 +241,24 @@
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
                 <DockPanel Margin="7,0">
-                  <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.2" StrokeLineJoin="Round"
-                        VerticalAlignment="Center" Margin="0,0,7,0">
-                    <Path.Style>
-                      <Style TargetType="Path">
-                        <Setter Property="Data" Value="{StaticResource FileIcon}"/>
-                        <Setter Property="Stroke" Value="#496577"/>
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding IsFolder}" Value="True">
-                            <Setter Property="Data" Value="{StaticResource FolderIcon}"/>
-                            <Setter Property="Stroke" Value="#9A6124"/>
-                            <Setter Property="Fill" Value="#F9E4B8"/>
-                          </DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Path.Style>
-                  </Path>
+                  <Grid Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,7,0">
+                    <Path x:Name="EntryIcon" Width="13" Height="13" Stretch="Uniform"
+                          StrokeThickness="1.2" StrokeLineJoin="Round" Data="{StaticResource FileIcon}" Stroke="#496577"/>
+                    <Image x:Name="ArchiveEntryIcon" Source="Assets/ArchiveManager.png" Visibility="Collapsed"/>
+                  </Grid>
                   <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                    <Setter TargetName="EntryIcon" Property="Data" Value="{StaticResource FolderIcon}"/>
+                    <Setter TargetName="EntryIcon" Property="Stroke" Value="#9A6124"/>
+                    <Setter TargetName="EntryIcon" Property="Fill" Value="#F9E4B8"/>
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding IsArchiveFile}" Value="True">
+                    <Setter TargetName="EntryIcon" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="ArchiveEntryIcon" Property="Visibility" Value="Visible"/>
+                  </DataTrigger>
+                </DataTemplate.Triggers>
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>

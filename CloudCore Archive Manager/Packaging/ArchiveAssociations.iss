@@ -4,13 +4,13 @@
   #define protected ArchiveType ArchiveExtensions[ArchiveIndex]
   #define FormatName UpperCase(Copy(ArchiveType, 2, Len(ArchiveType)))
   #define FormatProgId ProgId + ArchiveType
-Root: HKCU; Subkey: "{#CapabilitiesKey}\FileAssociations"; ValueType: string; ValueName: "{#ArchiveType}"; ValueData: "{#FormatProgId}"
-Root: HKCU; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: "{#ArchiveType}"
-Root: HKCU; Subkey: "Software\Classes\{#ArchiveType}\OpenWithProgids"; ValueType: string; ValueName: "{#FormatProgId}"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Classes\{#FormatProgId}"; ValueType: string; ValueData: "{#FormatName} archive"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\{#FormatProgId}\DefaultIcon"; ValueType: string; ValueData: """{app}\{#AppExe}"",0"
-Root: HKCU; Subkey: "Software\Classes\{#FormatProgId}\shell\open"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
-Root: HKCU; Subkey: "Software\Classes\{#FormatProgId}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKA; Subkey: "{#CapabilitiesKey}\FileAssociations"; ValueType: string; ValueName: "{#ArchiveType}"; ValueData: "{#FormatProgId}"
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: "{#ArchiveType}"
+Root: HKA; Subkey: "Software\Classes\{#ArchiveType}\OpenWithProgids"; ValueType: string; ValueName: "{#FormatProgId}"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\{#FormatProgId}"; ValueType: string; ValueData: "{#FormatName} archive"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\{#FormatProgId}\DefaultIcon"; ValueType: string; ValueData: """{app}\Assets\{#ArchiveFileIcon}"",0"
+Root: HKA; Subkey: "Software\Classes\{#FormatProgId}\shell\open"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
+Root: HKA; Subkey: "Software\Classes\{#FormatProgId}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
   #include "ArchiveVerbs.iss"
   #undef FormatProgId
   #undef FormatName

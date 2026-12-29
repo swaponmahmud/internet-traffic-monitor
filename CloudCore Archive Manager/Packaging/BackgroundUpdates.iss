@@ -8,6 +8,26 @@ const
   TaskRunLevelLUA = 0;
   TaskIgnoreNewInstance = 2;
 
+function IsCurrentUserInstall(): Boolean;
+begin
+  Result := not IsAdminInstallMode();
+end;
+
+function MatchesCurrentUserRegistration(): Boolean;
+var
+  RegisteredExe, InstalledExe: String;
+begin
+  InstalledExe := ExpandConstant('{app}\{#AppExe}');
+  if RegQueryStringValue(HKLM, '{#AppPathsKey}', '', RegisteredExe) and
+    (CompareText(RegisteredExe, InstalledExe) = 0) then
+  begin
+    Result := False;
+    Exit;
+  end;
+  Result := RegQueryStringValue(HKCU, '{#AppPathsKey}', '', RegisteredExe) and
+    (CompareText(RegisteredExe, InstalledExe) = 0);
+end;
+
 function TaskScheduler(): Variant;
 begin
   Result := CreateOleObject('Schedule.Service');
@@ -123,7 +143,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Detail: String;
 begin
-  if CurStep <> ssPostInstall then
+  if (CurStep <> ssPostInstall) or not IsCurrentUserInstall() then
     Exit;
   try
     if WizardIsTaskSelected('backgroundupdates') then
@@ -141,7 +161,7 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usUninstall then
+  if (CurUninstallStep = usUninstall) and MatchesCurrentUserRegistration() then
     try
       RemoveUpdateTask();
     except

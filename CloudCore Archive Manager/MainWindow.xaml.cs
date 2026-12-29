@@ -64,24 +64,21 @@ public partial class MainWindow : Window
 
     private async Task StartAsync(string[] arguments)
     {
-        await NavigateAsync(new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
         try
         {
             switch (arguments)
             {
-                case ["--extract-here", _]:
-                case ["--extract-to-folder", _]:
-                    var archivePath = Path.GetFullPath(arguments[1]);
-                    var parent = Path.GetDirectoryName(archivePath)!;
-                    var destination = arguments[0] == "--extract-here" ? parent : Path.Combine(parent, ArchiveStem(archivePath));
-                    if (await NavigateAsync(new(archivePath, "")))
-                        await ExtractToAsync(archivePath, destination, new(), showCompletion: true);
+                case [var action, var archivePath] when action is "--extract" or "--extract-here" or "--extract-to-folder":
+                    await ExtractFromExplorerAsync(action, archivePath);
                     break;
                 case ["--add", .. var sources] when sources.Length > 0:
                     await CreateFromAsync(sources.Select(source => Path.GetFullPath(source)).ToArray());
                     break;
                 case [var path] when File.Exists(path) || Directory.Exists(path):
                     await OpenPathAsync(path);
+                    break;
+                default:
+                    await NavigateAsync(new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
                     break;
             }
         }
@@ -212,7 +209,7 @@ public partial class MainWindow : Window
 
     private async Task OpenPathAsync(string path)
     {
-        path = Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim().Trim('"')));
+        path = Path.GetFullPath(path);
         if (Directory.Exists(path))
             await NavigateAsync(new(path));
         else if (File.Exists(path))
@@ -231,7 +228,7 @@ public partial class MainWindow : Window
             var input = PathBox.Text.Trim();
             if (!string.IsNullOrEmpty(input) && input != (_location?.Prefix is { Length: > 0 } prefix
                     ? $"{_location.Path} | {prefix.TrimEnd('/')}" : _location?.Path))
-                await OpenPathAsync(input);
+                await OpenPathAsync(Environment.ExpandEnvironmentVariables(input.Trim('"')));
         }
         catch (Exception error) when (IsUserFacing(error))
         {
@@ -465,11 +462,8 @@ public partial class MainWindow : Window
 
     private void ShowAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
-    private void OpenDefaultApps(object sender, RoutedEventArgs e)
-    {
-        try { App.OpenWindowsDefaultApps(); }
-        catch (Win32Exception error) { ShowError(error); }
-    }
+    private void OpenFileAssociations(object sender, RoutedEventArgs e) =>
+        new FileAssociationsWindow { Owner = this }.ShowDialog();
 
     private async void CheckForUpdates(object sender, RoutedEventArgs e)
     {
@@ -543,15 +537,28 @@ public partial class MainWindow : Window
 
     private static string ArchiveStem(string path)
     {
+        var extension = Path.GetExtension(path).ToLowerInvariant();
         var name = Path.GetFileNameWithoutExtension(path);
-        if (Path.GetExtension(path).Equals(".001", StringComparison.OrdinalIgnoreCase))
+        if (extension == ".001" && HasArchiveExtension(name))
+        {
+            extension = Path.GetExtension(name).ToLowerInvariant();
             name = Path.GetFileNameWithoutExtension(name);
-        var volume = name.LastIndexOf(".part", StringComparison.OrdinalIgnoreCase);
-        return volume > 0 && name[(volume + 5)..].All(char.IsAsciiDigit) ? name[..volume] : name;
+        }
+        if (extension is ".gz" or ".bz2" or ".xz" or ".zst" && name.EndsWith(".tar", StringComparison.OrdinalIgnoreCase))
+            name = Path.GetFileNameWithoutExtension(name);
+        if (extension == ".rar")
+        {
+            var volume = name.LastIndexOf(".part", StringComparison.OrdinalIgnoreCase);
+            if (volume > 0 && name.Length > volume + 5 && name[(volume + 5)..].All(char.IsAsciiDigit))
+                name = name[..volume];
+        }
+        return string.IsNullOrWhiteSpace(name) ? "Extracted files" : name;
     }
 
-    private static bool LooksLikeArchive(string path) =>
-        File.Exists(path) && ArchiveExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+    private static bool LooksLikeArchive(string path) => File.Exists(path) && HasArchiveExtension(path);
+
+    private static bool HasArchiveExtension(string path) =>
+        ArchiveExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
     private static string DisplayName(string path) => Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) is { Length: > 0 } name ? name : path;
     private static bool SamePath(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
@@ -568,6 +575,7 @@ public partial class MainWindow : Window
     private sealed record BrowserItem(string Name, string Key, bool IsFolder, string Kind, long? Size, long? PackedSize,
         DateTime? Modified, string? Crc)
     {
+        public bool IsArchiveFile => !IsFolder && HasArchiveExtension(Key);
         public string SizeText => FormatSize(Size);
         public string PackedText => FormatSize(PackedSize);
         public string ModifiedText => Modified?.ToString("g") ?? "";

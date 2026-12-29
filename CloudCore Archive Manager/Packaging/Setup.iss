@@ -1,7 +1,9 @@
 #define AppExe "CloudCoreArchiveManager.exe"
+#define ArchiveFileIcon "ArchiveFile.ico"
 #define ProgId "CloudCoreSoft.CloudCoreArchiveManager"
 #define ProductRegistryKey "Software\CloudCoreSoft\CloudCoreArchiveManager"
 #define CapabilitiesKey ProductRegistryKey + "\Capabilities"
+#define AppPathsKey "Software\Microsoft\Windows\CurrentVersion\App Paths\" + AppExe
 
 [Setup]
 AppId={{6DDBB328-9050-4F98-B08D-3BC8E9C6110F}
@@ -11,7 +13,7 @@ AppPublisher={#Publisher}
 AppPublisherURL={#PublisherWebsite}
 AppSupportURL={#PublisherWebsite}
 AppUpdatesURL={#PublisherWebsite}
-DefaultDirName={localappdata}\Programs\{#Publisher}\{#ProductName}
+DefaultDirName={autopf}\{#Publisher}\{#ProductName}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\{#AppExe}
@@ -26,6 +28,7 @@ SetupArchitecture=x64
 ArchitecturesAllowed=x64os
 MinVersion=10.0
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=commandline
 WizardStyle=modern dynamic
 ChangesAssociations=yes
 SetupLogging=yes
@@ -36,35 +39,36 @@ SolidCompression=yes
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\Assets\ArchiveManager.ico"; DestDir: "{app}\Assets"; DestName: "{#ArchiveFileIcon}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\{#ProductName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{autoprograms}\{#ProductName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 
 [Tasks]
-Name: backgroundupdates; Description: "Check GitHub for updates in the background"; Flags: unchecked
+Name: backgroundupdates; Description: "Check GitHub for updates in the background"; Flags: unchecked; Check: IsCurrentUserInstall
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Open {#ProductName}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent runasoriginaluser
-Filename: "{app}\{#AppExe}"; Parameters: "--default-apps"; Description: "Open Windows Default Apps"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent runasoriginaluser unchecked
+Filename: "{app}\{#AppExe}"; Parameters: "--default-apps"; Description: "Choose default archive apps in Windows"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent runasoriginaluser unchecked
 
 [Registry]
-Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#ProductName}"; ValueData: "{#CapabilitiesKey}"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "{#CapabilitiesKey}"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#ProductName}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "{#CapabilitiesKey}"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse, create, test and extract compressed archives and disc images."
-Root: HKCU; Subkey: "{#CapabilitiesKey}"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\{#AppExe}"",0"
-Root: HKCU; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#ProductName}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Applications\{#AppExe}\DefaultIcon"; ValueType: string; ValueData: """{app}\{#AppExe}"",0"
-Root: HKCU; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppExe}"; ValueType: string; ValueData: "{app}\{#AppExe}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#ProductName}"; ValueData: "{#CapabilitiesKey}"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "{#CapabilitiesKey}"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#ProductName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "{#CapabilitiesKey}"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse, create, test and extract compressed archives and disc images."
+Root: HKA; Subkey: "{#CapabilitiesKey}"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\{#AppExe}"",0"
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#ProductName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\DefaultIcon"; ValueType: string; ValueData: """{app}\{#AppExe}"",0"
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKA; Subkey: "{#AppPathsKey}"; ValueType: string; ValueData: "{app}\{#AppExe}"; Flags: uninsdeletekey
 
 #include "ArchiveAssociations.iss"
 
-Root: HKCU; Subkey: "Software\Classes\*\shell\{#ProgId}.Add"; ValueType: string; ValueData: "Add to archive with {#ProductName}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\*\shell\{#ProgId}.Add"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
-Root: HKCU; Subkey: "Software\Classes\*\shell\{#ProgId}.Add\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" --add ""%1"""
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\{#ProgId}.Add"; ValueType: string; ValueData: "Add to archive with {#ProductName}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\{#ProgId}.Add"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\{#ProgId}.Add\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" --add ""%1"""
+Root: HKA; Subkey: "Software\Classes\*\shell\{#ProgId}.Add"; ValueType: string; ValueData: "Add to archive with {#ProductName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\*\shell\{#ProgId}.Add"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
+Root: HKA; Subkey: "Software\Classes\*\shell\{#ProgId}.Add\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" --add ""%1"""
+Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ProgId}.Add"; ValueType: string; ValueData: "Add to archive with {#ProductName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ProgId}.Add"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
+Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ProgId}.Add\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" --add ""%1"""
 
 [Code]
 const
@@ -132,6 +136,18 @@ begin
   end;
 end;
 
+function RunDesktopRuntimeInstaller(var ExitCode: Integer): Boolean;
+var
+  Installer, WorkingDirectory: String;
+begin
+  WorkingDirectory := ExpandConstant('{tmp}');
+  Installer := AddBackslash(WorkingDirectory) + DesktopRuntimeFile;
+  if IsAdminInstallMode() then
+    Result := Exec(Installer, '/install /quiet /norestart', WorkingDirectory, SW_HIDE, ewWaitUntilTerminated, ExitCode)
+  else
+    Result := ShellExec('runas', Installer, '/install /quiet /norestart', WorkingDirectory, SW_HIDE, ewWaitUntilTerminated, ExitCode);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ExitCode: Integer;
@@ -162,8 +178,7 @@ begin
 
   if not WizardSilent then RuntimeInstallPage.Show;
   try
-    if not ShellExec('runas', ExpandConstant('{tmp}\') + DesktopRuntimeFile, '/install /quiet /norestart',
-      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ExitCode) then
+    if not RunDesktopRuntimeInstaller(ExitCode) then
       Result := 'Setup could not start the Microsoft installer. ' + SysErrorMessage(ExitCode) +
         ' Run Setup again to retry.'
     else

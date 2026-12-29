@@ -1,5 +1,24 @@
 # CloudCore Archive Manager release notes
 
+## 1.2.3
+
+- The File Explorer shortcut menu shows the CloudCore icon on four commands for supported archives. Open the archive, choose extraction options, extract into the current directory, or extract into a folder named after the archive. On Windows 11, use **Show more options**.
+- Setup opens the main app directly when you choose to launch it. The **Finish** page offers a separate option to choose default archive apps in Windows.
+
+## 1.2.2
+
+- Updated the app, installer, and archive file icons. File Explorer uses the new archive icon for formats that open with CloudCore by default.
+
+## 1.2.1
+
+- Added a file association window that shows the current Windows handlers for supported archive types and opens the Windows controls for changing them. Setup opens this window at the end of interactive installation.
+- Added **Open with CloudCore Archive Manager** to the File Explorer shortcut menu for supported archives.
+
+## 1.2.0
+
+- Added an all-users Setup mode for Windows reference images prepared by an administrator.
+- Added a reference-image deployment script that merges archive associations into the Windows baseline. The imported defaults apply to new users at their first sign-in. [Windows image deployment](Deployment/README.md)
+
 ## 1.1.0
 
 - A teal 3D archive box with a zipper is used as the app and Setup icon.
@@ -20,7 +39,7 @@
 
 ## Installation and update
 
-Run `Setup.exe` on a supported x64 Windows 10 or Windows 11 PC. Setup installs the app for your Windows account and requests administrator approval when it needs to install the verified Microsoft .NET Desktop Runtime 10. Open **CloudCore Archive Manager** from Start once setup finishes. [Installation instructions](README.md#install)
+Run `Setup.exe` on a supported x64 Windows 10 or Windows 11 PC. Setup installs the app for your Windows account and requests administrator approval when it needs to install the verified Microsoft .NET Desktop Runtime 10. Open **CloudCore Archive Manager** from Start once setup finishes. For a reference image or an update to an all-users installation, use the deployment guide. [Installation instructions](README.md#install) · [Windows image deployment](Deployment/README.md)
 
 ## Limitations
 

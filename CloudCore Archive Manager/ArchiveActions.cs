@@ -59,6 +59,22 @@ public partial class MainWindow
 
     private static string FirstVolume(string path) => File.Exists(path) ? path : path + ".001";
 
+    private async Task ExtractFromExplorerAsync(string action, string path)
+    {
+        var archivePath = Path.GetFullPath(path);
+        if (action == "--extract")
+        {
+            if (await NavigateAsync(new(archivePath, "")))
+                await AskAndExtractAsync(null);
+            return;
+        }
+
+        var parent = Path.GetDirectoryName(archivePath) ?? throw new IOException("Choose an archive file.");
+        var destination = action == "--extract-here" ? parent : Path.Combine(parent, ArchiveStem(archivePath));
+        if (await ExtractToAsync(archivePath, destination, new(), showCompletion: false))
+            Close();
+    }
+
     private async void ExtractArchive(object sender, RoutedEventArgs e) => await AskAndExtractAsync(null);
     private async void ExtractSelected(object sender, RoutedEventArgs e)
     {
@@ -77,7 +93,7 @@ public partial class MainWindow
             await ExtractToAsync(path, destination.Path, destination.Options, showCompletion: true);
     }
 
-    private async Task ExtractToAsync(string path, string destination, ArchiveExtractOptions options, bool showCompletion)
+    private async Task<bool> ExtractToAsync(string path, string destination, ArchiveExtractOptions options, bool showCompletion)
     {
         var success = await RunOperationAsync("Extracting archive…", (progress, token) =>
             WithActivePasswordAsync(password => _archive.ExtractAsync(path, destination, new()
@@ -94,6 +110,7 @@ public partial class MainWindow
                 catch (Exception error) when (IsUserFacing(error)) { ShowError(error); }
             }
         }
+        return success;
     }
 
     private async void TestArchive(object sender, RoutedEventArgs e)
