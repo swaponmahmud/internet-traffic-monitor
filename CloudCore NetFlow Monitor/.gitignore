@@ -1,6 +1,0 @@
-/bin/
-/collector
-*.test
-*.syso
-__pycache__/
-/windows/out/
