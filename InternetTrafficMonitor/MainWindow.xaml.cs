@@ -48,6 +48,7 @@ public partial class MainWindow : Window
     {
         _historyStore = historyStore ?? UsageHistoryStore.OpenDefault(TimeZoneInfo.Local);
         InitializeComponent();
+        InstalledVersionText.Text = $"Version {InstalledVersion.ToString(3)}";
         _ready = true;
         if (openTraffic)
             Views.SelectedIndex = 1;
@@ -85,6 +86,8 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _updateLifetime.Cancel();
+            _updateLifetime.Dispose();
             _timer.Stop();
             FlushUsageHistory();
             _ipMonitor?.Dispose();

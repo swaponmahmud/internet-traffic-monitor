@@ -35,6 +35,7 @@ internal static class Program
         CheckWebsiteFilter();
         CheckWebsiteActivity();
         CheckCapturePipeAsync().GetAwaiter().GetResult();
+        UpdateSmoke.VerifyAsync().GetAwaiter().GetResult();
 
         var firewall = FirewallRules.Read();
         string unusedPath = Path.Combine(Path.GetTempPath(), $"internet-traffic-monitor-smoke-{Guid.NewGuid():N}.exe");
@@ -51,6 +52,9 @@ internal static class Program
         Require(window.FindName("AboutTab") is TabItem { Header: "_About" }
             && window.FindName("PublisherLabel") is TextBlock { Text: "Publisher: CloudCoreSoft", Visibility: Visibility.Visible },
             "The About tab did not show the product publisher");
+        Require(window.FindName("CheckForUpdatesButton") is Button { Content: "Check for Updates", IsEnabled: true } &&
+            window.FindName("DownloadUpdateButton") is Button { Visibility: Visibility.Collapsed },
+            "About should offer an update check and show the download only after finding an update.");
         var executable = Path.Combine(AppContext.BaseDirectory, "InternetTrafficMonitor.dll");
         var branding = System.Diagnostics.FileVersionInfo.GetVersionInfo(executable);
         Require(branding.ProductName == "CloudCore Internet Meter" && branding.CompanyName == "CloudCoreSoft",

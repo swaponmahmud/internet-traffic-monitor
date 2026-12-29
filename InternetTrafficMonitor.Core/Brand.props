@@ -4,6 +4,6 @@
     <Authors>$(Company)</Authors>
     <Product>CloudCore Internet Meter</Product>
     <AssemblyTitle>$(Product)</AssemblyTitle>
-    <Version>1.1.5</Version>
+    <Version>1.1.6</Version>
   </PropertyGroup>
 </Project>

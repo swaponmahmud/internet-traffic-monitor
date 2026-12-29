@@ -85,6 +85,8 @@ public partial class App : Application
             _activationWait = ThreadPool.RegisterWaitForSingleObject(_activationEvent,
                 (_, _) => Dispatcher.InvokeAsync(window.ShowDashboard), null, Timeout.Infinite, executeOnlyOnce: false);
         }
+        if (!openTraffic)
+            _ = window.CheckForUpdatesAtStartupAsync();
         if (startInTray)
             await window.StartInTrayAsync();
         else

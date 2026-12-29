@@ -680,6 +680,14 @@
                                    Foreground="{StaticResource Accent}">cloudcoresoft.com</Hyperlink>
                     </TextBlock>
                     <TextBlock x:Name="AboutStatus" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
+                    <Border Height="1" Background="{StaticResource Edge}" Margin="0,12,0,11"/>
+                    <TextBlock x:Name="InstalledVersionText" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="CheckForUpdatesButton" Content="Check for Updates" Click="CheckForUpdates_Click" Margin="0,0,8,0"/>
+                        <Button x:Name="DownloadUpdateButton" Content="Download update" Click="DownloadUpdate_Click" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <TextBlock x:Name="UpdateStatus" Margin="0,8,0,0" MaxWidth="310" HorizontalAlignment="Left" TextWrapping="Wrap"
+                               Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
             </Border>
           </TabItem>

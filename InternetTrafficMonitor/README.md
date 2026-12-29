@@ -2,9 +2,9 @@
 
 CloudCore Internet Meter is a light-themed Windows network monitor from CloudCoreSoft. It shows which applications are connected, which ports and remote IPs they use, and how much data the PC transfers. You can block individual executables through Windows Firewall and filter website domains through Windows DNS.
 
-**Current release** · **v1.1.5** · **Windows x64**
+**Current release** · **v1.1.6** · **Windows x64**
 
-[Download Setup.exe or the Offline MSI](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.5)
+[Download Setup.exe or the Offline MSI](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.6)
 
 ![Applications and endpoint details in the CloudCore Internet Meter dashboard](../docs/screenshots/applications.png)
 
@@ -99,16 +99,18 @@ Use the domain search and date fields to narrow the list by most recent block ti
 
 ## Install or update
 
-Choose either installer from the [v1.1.5 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.5).
+Choose either installer from the [v1.1.6 release](https://github.com/swaponmahmud/internet-traffic-monitor/releases/tag/v1.1.6).
 
-- **Online Setup** (`CloudCoreInternetMeter-Setup-1.1.5-x64.exe`) checks for Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0 patch for x64. If required, choose **Download & Install**. Setup downloads about 60 MB from Microsoft, verifies the download, installs the runtime, then installs the app and service.
-- **Offline MSI** (`CloudCoreInternetMeter-Offline-1.1.5-x64.msi`) includes the runtime files and works without an internet connection.
+- **Online Setup** (`CloudCoreInternetMeter-Setup-1.1.6-x64.exe`) checks for Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0 patch for x64. If required, choose **Download & Install**. Setup downloads about 60 MB from Microsoft, verifies the download, installs the runtime, then installs the app and service.
+- **Offline MSI** (`CloudCoreInternetMeter-Offline-1.1.6-x64.msi`) includes the runtime files and works without an internet connection.
 
 Exit any running copy from the notification area before updating. Open the installer and approve the Windows administrator prompt. The installer upgrades Internet Traffic Monitor in place and keeps existing usage data and filtering settings. Use the installer's Open app option or launch CloudCore Internet Meter from Start.
 
 Both installers use `C:\Program Files\CloudCoreSoft\CloudCore Internet Meter` by default. They install the **CloudCore Internet Meter Capture** service, which starts during installation and with Windows. The dashboard runs under your normal Windows account and reads capture data locally. The GitHub installers are unsigned. Uninstall from **Settings → Apps → Installed apps**. Local usage history remains available for a subsequent installation.
 
 The desktop app starts in the notification area when you sign in to Windows. Click the tray icon, the taskbar meter, or the Start menu shortcut to open the dashboard. To change automatic startup for your account, open **Settings → Apps → Startup**.
+
+Open **About → Check for Updates** to look for a newer Internet Meter release. If one is available, **Download update** opens the GitHub installer download in your browser. The app also checks in the background after Windows sign-in and shows a notification when an update is available.
 
 ### What stays on the PC
 
@@ -140,8 +142,8 @@ dotnet build .\InternetTrafficMonitor.Smoke\InternetTrafficMonitor.Smoke.csproj 
 To build the unsigned Store variant, publish the self-contained service and the Store desktop payload.
 
 ~~~powershell
-dotnet publish .\InternetTrafficMonitor.Service\InternetTrafficMonitor.Service.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 --artifacts-path .\artifacts\release-1.1.5\store-build -o .\artifacts\release-1.1.5\service
-dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -p:StoreRelease=true --artifacts-path .\artifacts\release-1.1.5\store-build -o .\artifacts\release-1.1.5\store-app
+dotnet publish .\InternetTrafficMonitor.Service\InternetTrafficMonitor.Service.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 --artifacts-path .\artifacts\release-1.1.6\store-build -o .\artifacts\release-1.1.6\service
+dotnet publish .\InternetTrafficMonitor\InternetTrafficMonitor.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.15 -p:StoreRelease=true --artifacts-path .\artifacts\release-1.1.6\store-build -o .\artifacts\release-1.1.6\store-app
 dotnet build .\Installer\InternetTrafficMonitor.Installer.wixproj -c Release -p:StoreRelease=true -o .\artifacts\store-unsigned
 ~~~
 
