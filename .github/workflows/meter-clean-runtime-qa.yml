@@ -38,17 +38,6 @@ jobs:
           }
           $dotnet = Join-Path $dotnetRoot 'dotnet.exe'
           if (Test-Path -LiteralPath $dotnet) { & $dotnet --list-runtimes }
-      - name: Wait for the exact candidate artifacts
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for ($attempt=0; $attempt -lt 25; $attempt++) {
-            $artifact = gh api repos/${{ github.repository }}/actions/runs/52487712276/artifacts --jq '.artifacts[] | select(.name == "internet-meter-installers") | .id'
-            if ($LASTEXITCODE -eq 0 -and $artifact) { exit 0 }
-            Start-Sleep -Seconds 12
-          }
-          throw 'The installer artifacts are unavailable.'
       - uses: actions/download-artifact@v7
         with:
           name: internet-meter-installers
