@@ -1,0 +1,77 @@
+name: Internet Meter clean Desktop Runtime verification
+on:
+  push:
+    branches:
+      - verify/meter-1.1.6-clean-runtime
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows-11-clean-runtime:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v6
+      - name: Remove the x64 prerequisite from this disposable test VM
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path ./test-logs -Force | Out-Null
+          $runtime = Join-Path $env:RUNNER_TEMP 'microsoft-desktop-runtime.exe'
+          $url = 'https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-x64.exe'
+          Invoke-WebRequest -UseBasicParsing $url -OutFile $runtime
+          $expected = 'F838960962172F1A769C49FA600E6F60F56F8D08A28E3CB878890FFC2E3A7A2E1B65697588E23EFA767B8B8E8523EC01F55E875120507DDE16D9A0869102DAB3'
+          if ((Get-FileHash -Algorithm SHA512 -LiteralPath $runtime).Hash -ne $expected) { throw 'Unexpected Microsoft runtime payload.' }
+          $uninstallLog = Join-Path (Resolve-Path ./test-logs).Path 'existing-runtime-uninstall.log'
+          $uninstall = Start-Process $runtime -ArgumentList '/uninstall','/quiet','/norestart','-burn.ignoredependencies=ALL','/log',$uninstallLog -PassThru -Wait -WindowStyle Hidden
+          if ($uninstall.ExitCode -ne 0) { throw "Runtime bundle uninstall returned $($uninstall.ExitCode)." }
+          # ProductCode from the signed .NET Desktop Runtime 10.0.15 x64 installer.
+          $desktopMsi = '{888E927F-F300-4F16-882A-B9A04F9513FB}'
+          $process = Start-Process msiexec.exe -ArgumentList '/x',$desktopMsi,'ALLOWMSIINSTALL=True','IGNOREDEPENDENCIES=ALL','/qn','/norestart' -PassThru -Wait -WindowStyle Hidden
+          if ($process.ExitCode -notin 0,1605) { throw "Desktop Runtime MSI removal returned $($process.ExitCode)." }
+          # The image can also contain a ZIP-based copy of the x64 SDK with its own Desktop Runtime.
+          $dotnetRoot = Join-Path $env:ProgramFiles 'dotnet\x64'
+          $desktop = Join-Path $dotnetRoot 'shared\Microsoft.WindowsDesktop.App\10.0.15'
+          if (Test-Path -LiteralPath $desktop -PathType Container) {
+            $checked = (Resolve-Path -LiteralPath $desktop).Path
+            $expected = Join-Path $env:ProgramFiles 'dotnet\x64\shared\Microsoft.WindowsDesktop.App\10.0.15'
+            if ($checked -ne $expected) { throw 'Unexpected x64 runtime path.' }
+            Move-Item -LiteralPath $checked -Destination (Join-Path $env:RUNNER_TEMP 'desktop-runtime-from-image')
+          }
+          $dotnet = Join-Path $dotnetRoot 'dotnet.exe'
+          if (Test-Path -LiteralPath $dotnet) { & $dotnet --list-runtimes }
+      - name: Wait for the exact candidate artifacts
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ($attempt=0; $attempt -lt 25; $attempt++) {
+            $artifact = gh api repos/${{ github.repository }}/actions/runs/52487712276/artifacts --jq '.artifacts[] | select(.name == "internet-meter-installers") | .id'
+            if ($LASTEXITCODE -eq 0 -and $artifact) { exit 0 }
+            Start-Sleep -Seconds 12
+          }
+          throw 'The installer artifacts are unavailable.'
+      - uses: actions/download-artifact@v7
+        with:
+          name: internet-meter-installers
+          path: installers
+          run-id: 52487712276
+          github-token: ${{ github.token }}
+      - name: Confirm Setup downloads and installs the missing runtime
+        shell: powershell
+        run: |
+          $setup = (Get-Item ./installers/CloudCoreInternetMeter-Setup-*.exe).FullName
+          $offline = (Get-Item ./installers/CloudCoreInternetMeter-Offline-*.msi).FullName
+          ./Installer/Verify-MeterInstaller.ps1 -Setup $setup -OfflineMsi $offline -LogDirectory ./test-logs -RequireRuntimeAbsent
+      - name: Save runtime installation details
+        if: always()
+        shell: powershell
+        run: |
+          $prereqLogs = @(Get-ChildItem -LiteralPath $env:TEMP,(Join-Path $env:WINDIR 'Temp') -Filter 'Microsoft_Windows_Desktop_Runtime_10.0.15*.log' -File -ErrorAction SilentlyContinue)
+          foreach ($log in $prereqLogs) { Copy-Item -LiteralPath $log.FullName -Destination ./test-logs -Force }
+          $dotnet = Join-Path $env:ProgramFiles 'dotnet\x64\dotnet.exe'
+          if (Test-Path -LiteralPath $dotnet) { & $dotnet --list-runtimes }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: meter-clean-runtime-logs
+          path: test-logs
+          retention-days: 5
