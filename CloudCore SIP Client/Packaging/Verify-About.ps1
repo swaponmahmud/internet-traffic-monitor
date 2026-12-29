@@ -32,14 +32,17 @@ function Wait-ForElement {
 }
 
 function Find-ByAutomationId {
-    param($Window, [string] $Id)
+    param($Window, [string] $Id, [Windows.Automation.Condition] $ScopeFilter)
 
     $condition = [Windows.Automation.PropertyCondition]::new(
         [Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
+    if ($null -ne $ScopeFilter) {
+        $condition = [Windows.Automation.AndCondition]::new([Windows.Automation.Condition[]]@($condition, $ScopeFilter))
+    }
     $Window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
 }
 
-$process = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+$process = Start-Process -FilePath $exe.FullName -ArgumentList '--no-autoconnect' -WorkingDirectory $exe.DirectoryName -PassThru
 $aboutWindow = $null
 try {
     $root = [Windows.Automation.AutomationElement]::RootElement
@@ -59,8 +62,15 @@ try {
         $condition = [Windows.Automation.AndCondition]::new([Windows.Automation.Condition[]]@($processCondition, $name))
         $root.FindFirst([Windows.Automation.TreeScope]::Children, $condition)
     }
-    $aboutButton = Wait-ForElement -Description 'the About button' -Find { Find-ByAutomationId $main OpenAbout }
-    $aboutButton.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $gear = Wait-ForElement -Description 'the settings gear' -Find { Find-ByAutomationId $main SipSettingsToggle }
+    $gear.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $aboutItem = Wait-ForElement -Description 'the About item in the gear menu' -Find {
+        Find-ByAutomationId $root OpenAbout $processCondition
+    }
+    if ($aboutItem.Current.IsOffscreen) {
+        throw 'The gear menu must visibly display its About item.'
+    }
+    $aboutItem.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 
     $aboutWindow = Wait-ForElement -Description 'the About window' -Find {
         $name = [Windows.Automation.PropertyCondition]::new(

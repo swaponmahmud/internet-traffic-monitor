@@ -21,7 +21,7 @@ function Assert-Publisher {
 $setup = Get-Item -LiteralPath $SetupPath
 Assert-Publisher "$($setup.Name) CompanyName" $setup.VersionInfo.CompanyName
 
-$installer = $database = $summary = $view = $record = $null
+$installer = $database = $summary = $view = $record = $startupView = $startupRecord = $null
 try {
     $msi = (Resolve-Path -LiteralPath $MsiPath).Path
     $installer = New-Object -ComObject WindowsInstaller.Installer
@@ -40,12 +40,24 @@ try {
     $summary = $database.GetType().InvokeMember('SummaryInformation', 'GetProperty', $null, $database, @(0))
     $author = $summary.GetType().InvokeMember('Property', 'GetProperty', $null, $summary, @(4))
     Assert-Publisher 'MSI Summary Author' $author
+
+    $startupView = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @(
+        'SELECT `Value` FROM `Registry` WHERE `Root` = 2 AND `Key` = ''Software\Microsoft\Windows\CurrentVersion\Run'' AND `Name` = ''CloudCore SIP Client'''
+    ))
+    $null = $startupView.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $startupView, $null)
+    $startupRecord = $startupView.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $startupView, $null)
+    if (!$startupRecord -or $startupRecord.GetType().InvokeMember('StringData', 'GetProperty', $null, $startupRecord, @(1)) -cne '"[#SipClientExecutable]" --startup') {
+        throw 'MSI does not register CloudCore SIP Client to start in the notification area at sign-in.'
+    }
+    Write-Output 'Verified MSI sign-in startup entry.'
 }
 finally {
-    if ($view) {
-        $null = $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null)
+    foreach ($msiView in @($startupView, $view)) {
+        if ($msiView) {
+            $null = $msiView.GetType().InvokeMember('Close', 'InvokeMethod', $null, $msiView, $null)
+        }
     }
-    foreach ($comObject in @($summary, $record, $view, $database, $installer)) {
+    foreach ($comObject in @($startupRecord, $startupView, $summary, $record, $view, $database, $installer)) {
         if ($comObject) {
             [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject)
         }

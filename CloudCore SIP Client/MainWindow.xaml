@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="CloudCore SIP Client" Icon="Assets/CloudCoreSipClient.ico" Width="790" Height="680" MinWidth="680" MinHeight="500"
         WindowStartupLocation="CenterScreen" Background="{StaticResource AppBackground}"
-        Loaded="Window_Loaded" Closing="Window_Closing">
+        Closing="Window_Closing">
     <Grid Margin="28,22,28,24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -11,16 +11,27 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,22" LastChildFill="True">
-            <Button Content="_About" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="78"
-                    AutomationProperties.AutomationId="OpenAbout" Click="About_Click" />
             <Button x:Name="SettingsButton" DockPanel.Dock="Right" VerticalAlignment="Center"
-                    Margin="0,0,8,0" ToolTip="Show SIP settings" AutomationProperties.Name="SIP settings"
-                    AutomationProperties.AutomationId="SipSettingsToggle" Click="Settings_Click">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="⚙" FontSize="16" FontFamily="Segoe UI Symbol" VerticalAlignment="Center" />
-                    <TextBlock Text="Settings" Margin="6,0,0,0" VerticalAlignment="Center" />
-                </StackPanel>
+                    Width="44" Padding="0" ToolTip="Settings menu" AutomationProperties.Name="Settings menu"
+                    AutomationProperties.AutomationId="SipSettingsToggle" Click="OpenSettingsMenu_Click">
+                <Button.ContextMenu>
+                    <ContextMenu Placement="Bottom" Opened="SettingsMenu_Opened">
+                        <MenuItem x:Name="SipSettingsMenuItem" Header="_SIP settings"
+                                  AutomationProperties.AutomationId="OpenSipSettings" Click="ToggleSipSettings_Click" />
+                        <MenuItem Header="_About" AutomationProperties.AutomationId="OpenAbout" Click="About_Click" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <TextBlock Text="⚙" FontSize="18" FontFamily="Segoe UI Symbol" />
             </Button>
+            <Border x:Name="ExtensionBadge" DockPanel.Dock="Right" VerticalAlignment="Center"
+                    Margin="0,0,12,0" Padding="12,5" CornerRadius="12" MaxWidth="168"
+                    BorderThickness="1" BorderBrush="#8FBBA5" Background="#E4F3E9" Visibility="Collapsed">
+                <TextBlock x:Name="ExtensionText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           Foreground="{StaticResource ConnectionHealthy}"
+                           AutomationProperties.AutomationId="SipRegisteredExtension"
+                           AutomationProperties.LiveSetting="Polite"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            </Border>
             <Border x:Name="ConnectionBadge" DockPanel.Dock="Right" VerticalAlignment="Center"
                     Margin="0,0,12,0" Padding="12,6" CornerRadius="12"
                     Background="{StaticResource ConnectionNeutral}">
@@ -106,35 +117,56 @@
                                         Command="{x:Static EditingCommands.Backspace}" CommandTarget="{Binding ElementName=DestinationInput}"
                                         IsEnabled="{Binding IsEnabled, ElementName=DestinationInput}" />
                             </Grid>
-                            <UniformGrid x:Name="DialPad" Columns="3" Rows="4" Margin="0,10,-6,-6"
-                                         IsEnabled="{Binding IsEnabled, ElementName=DestinationInput}" Button.Click="DialPad_Click">
-                                <UniformGrid.Resources>
-                                    <Style TargetType="Button" BasedOn="{StaticResource DialKey}" />
-                                </UniformGrid.Resources>
-                                <Button Content="1" />
-                                <Button Content="2" />
-                                <Button Content="3" />
-                                <Button Content="4" />
-                                <Button Content="5" />
-                                <Button Content="6" />
-                                <Button Content="7" />
-                                <Button Content="8" />
-                                <Button Content="9" />
-                                <Button Content="*" AutomationProperties.Name="Star" />
-                                <Button Content="0" />
-                                <Button Content="#" AutomationProperties.Name="Hash" />
-                            </UniformGrid>
                         </StackPanel>
+                        <TextBlock x:Name="InCallKeypadLabel" Text="Keypad" FontWeight="SemiBold"
+                                   Margin="0,10,0,0" Visibility="Collapsed" />
+                        <UniformGrid x:Name="DialPad" Columns="3" Rows="4" Margin="0,10,-6,-6"
+                                     IsEnabled="False" Button.Click="DialPad_Click"
+                                     AutomationProperties.AutomationId="CallKeypad">
+                            <UniformGrid.Resources>
+                                <Style TargetType="Button" BasedOn="{StaticResource DialKey}" />
+                            </UniformGrid.Resources>
+                            <Button Content="1" />
+                            <Button Content="2" />
+                            <Button Content="3" />
+                            <Button Content="4" />
+                            <Button Content="5" />
+                            <Button Content="6" />
+                            <Button Content="7" />
+                            <Button Content="8" />
+                            <Button Content="9" />
+                            <Button Content="*" AutomationProperties.Name="Star" />
+                            <Button Content="0" />
+                            <Button Content="#" AutomationProperties.Name="Hash" />
+                        </UniformGrid>
                         <WrapPanel Margin="0,14,0,0">
                             <Button x:Name="DialButton" Style="{StaticResource PrimaryButton}" Content="Call"
                                     IsEnabled="False" Click="Dial_Click" Margin="0,0,8,6" MinWidth="75" />
                             <Button x:Name="AnswerButton" Style="{StaticResource PrimaryButton}" Content="_Answer"
+                                    AutomationProperties.AutomationId="AnswerIncomingCall"
                                     Visibility="Collapsed" Click="Answer_Click" Margin="0,0,8,6" />
+                            <Button x:Name="OpenCallTransfer" Content="_Transfer" Visibility="Collapsed"
+                                    AutomationProperties.AutomationId="OpenCallTransfer" Click="OpenTransfer_Click"
+                                    Margin="0,0,8,6" />
                             <Button x:Name="EndButton" Style="{StaticResource DangerButton}" Content="_End call"
+                                    AutomationProperties.AutomationId="EndOrDeclineCall"
                                     Visibility="Collapsed" Click="End_Click" Margin="0,0,0,6" />
                         </WrapPanel>
+                        <StackPanel x:Name="TransferPanel" Visibility="Collapsed" Margin="0,4,0,10">
+                            <Label Content="_Extension" Target="{Binding ElementName=TransferExtension}" />
+                            <TextBox x:Name="TransferExtension" MaxLength="128" AutomationProperties.AutomationId="TransferExtension"
+                                     AutomationProperties.Name="Extension"
+                                     TextChanged="TransferExtension_TextChanged" KeyDown="TransferExtension_KeyDown" />
+                            <WrapPanel Margin="0,9,0,0">
+                                <Button x:Name="SubmitCallTransfer" Content="Transfer call" Style="{StaticResource PrimaryButton}"
+                                        AutomationProperties.AutomationId="SubmitCallTransfer" IsEnabled="False"
+                                        Click="SubmitTransfer_Click" Margin="0,0,8,6" />
+                                <Button x:Name="CancelCallTransfer" Content="Cancel" AutomationProperties.AutomationId="CancelCallTransfer"
+                                        Click="CancelTransfer_Click" Margin="0,0,0,6" />
+                            </WrapPanel>
+                        </StackPanel>
                         <TextBlock x:Name="CallNotice" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedText}"
-                                   Text="Open Settings to connect your SIP account." />
+                                   AutomationProperties.AutomationId="CallNotice" Text="Use the gear menu to connect your SIP account." />
                     </StackPanel>
                 </Border>
 

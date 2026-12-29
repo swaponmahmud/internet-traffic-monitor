@@ -2,7 +2,8 @@
 param(
     [string]$DotNetExe,
     [string]$EngineDirectory,
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [string]$RingtoneWav
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,6 +12,17 @@ $repositoryDirectory = Split-Path -Parent $projectDirectory
 $project = Join-Path $projectDirectory 'CloudCoreSipClient.csproj'
 $bundledSdk = Join-Path $repositoryDirectory '.sdk\dotnet.exe'
 $previousPackages = $env:NUGET_PACKAGES
+$ringtone = $null
+
+if ($RingtoneWav) {
+    if (-not (Test-Path -LiteralPath $RingtoneWav -PathType Leaf)) {
+        throw "The ringtone WAV file does not exist: $RingtoneWav"
+    }
+    $ringtone = Get-Item -LiteralPath $RingtoneWav
+    if ($ringtone.Extension -ne '.wav') {
+        throw 'Use a WAV file for the incoming ringtone.'
+    }
+}
 
 if (-not $DotNetExe) {
     if (Test-Path -LiteralPath $bundledSdk -PathType Leaf) {
@@ -20,10 +32,6 @@ if (-not $DotNetExe) {
         $DotNetExe = (Get-Command dotnet -CommandType Application).Source
     }
 }
-if (-not $OutputDirectory) {
-    $OutputDirectory = Join-Path $projectDirectory 'artifacts\setup'
-}
-
 function Invoke-DotNet {
     param([string[]]$Arguments)
 
@@ -61,6 +69,12 @@ try {
         $projectProperties.Version -notmatch '^\d+\.\d+\.\d+$') {
         throw 'Set Product, PublisherName (CloudCoreSoft), and a three-part Version in CloudCoreSipClient.csproj.'
     }
+    if (-not $OutputDirectory) {
+        $OutputDirectory = Join-Path $projectDirectory 'artifacts\setup'
+        if ($ringtone) {
+            $OutputDirectory = Join-Path $OutputDirectory "$($projectProperties.Version)-ringtone"
+        }
+    }
     $applicationIcon = Join-Path $projectDirectory $projectProperties.ApplicationIcon
     if (-not (Test-Path -LiteralPath $applicationIcon -PathType Leaf)) {
         throw "The application icon is missing: $applicationIcon"
@@ -88,6 +102,9 @@ try {
     )
     if (-not (Test-Path -LiteralPath (Join-Path $publish 'Engine\baresip.exe') -PathType Leaf)) {
         throw 'The framework-dependent publish did not include Engine\baresip.exe.'
+    }
+    if ($ringtone) {
+        Copy-Item -LiteralPath $ringtone.FullName -Destination (Join-Path $publish 'Engine\sounds\ring.wav') -Force
     }
 
     $runtimeConfig = Get-Content -LiteralPath (Join-Path $publish 'CloudCoreSipClient.runtimeconfig.json') -Raw | ConvertFrom-Json
